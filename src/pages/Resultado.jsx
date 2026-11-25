@@ -1,0 +1,267 @@
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import {
+  Gift, Lock, ShieldAlert, Hourglass, CheckCircle2, Loader2, CalendarDays, Wallet, Sparkles, RefreshCw, EyeOff, Shuffle,
+} from 'lucide-react';
+import LayoutParticipante from '../layouts/LayoutParticipante.jsx';
+import CargandoPagina from '../components/Cargando.jsx';
+import GuardarEnlace from '../components/GuardarEnlace.jsx';
+import { useCeremonia } from '../hooks/useCeremonia.js';
+import { useToast } from '../hooks/useAuth.js';
+import { formatearFecha, textoPresupuesto } from '../utils/formato.js';
+import { mensajeError } from '../utils/errores.js';
+
+function PasoCeremonia({ titulo, hecho, activo, detalle }) {
+  return (
+    <li className={`paso-ceremonia ${hecho ? 'hecho' : ''} ${activo ? 'activo' : ''}`}>
+      <span className="paso-ceremonia-icono">
+        {hecho ? <CheckCircle2 /> : activo ? <Loader2 className="girando" /> : <Hourglass />}
+      </span>
+      <div>
+        <strong>{titulo}</strong>
+        {detalle && <span className="texto-suave">{detalle}</span>}
+      </div>
+    </li>
+  );
+}
+
+function Revelacion({ descubrir, intercambio, nombrePropio }) {
+  const toast = useToast();
+  const [fase, setFase] = useState('cerrado'); // cerrado | abriendo | abierto
+  const [destino, setDestino] = useState(null);
+  const presupuesto = textoPresupuesto(intercambio.presupuestoMin, intercambio.presupuestoMax);
+
+  const abrir = async () => {
+    setFase('abriendo');
+    try {
+      const [nombre] = await Promise.all([descubrir(), new Promise((r) => setTimeout(r, 1900))]);
+      setDestino(nombre);
+      setFase('abierto');
+    } catch (e) {
+      setFase('cerrado');
+      toast.error(mensajeError(e, 'No se pudo descifrar tu resultado.'));
+    }
+  };
+
+  const ocultar = () => {
+    setDestino(null); // el resultado no se guarda en ningún lugar
+    setFase('cerrado');
+  };
+
+  if (fase === 'abierto') {
+    return (
+      <div className="revelado">
+        <div className="confeti" aria-hidden>
+          {Array.from({ length: 24 }, (_, i) => (
+            <span key={i} style={{ '--i': i }} />
+          ))}
+        </div>
+        <span className="etiqueta-dorada">
+          <Sparkles size={15} /> {nombrePropio}, te toca regalarle a…
+        </span>
+        <h2 className="nombre-destino">{destino}</h2>
+        <div className="detalles-regalo">
+          <span>
+            <CalendarDays /> {formatearFecha(intercambio.fecha)}
+          </span>
+          {presupuesto && (
+            <span>
+              <Wallet /> {presupuesto}
+            </span>
+          )}
+        </div>
+        {intercambio.descripcion && (
+          <div className="indicaciones-regalo">
+            <span className="etiqueta">¿Qué regalar?</span>
+            <p>{intercambio.descripcion}</p>
+          </div>
+        )}
+        <p className="texto-suave">¡Shhh! Es un secreto. Puedes volver a consultarlo cuando quieras con tu enlace.</p>
+        <button type="button" className="btn btn-secundario" onClick={ocultar}>
+          <EyeOff /> Ocultar
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="por-revelar">
+      <span className="etiqueta-dorada">
+        <Sparkles size={15} /> ¡El sorteo está listo!
+      </span>
+      <h2>¡Llegó el momento de descubrir tu regalo!</h2>
+      <button
+        type="button"
+        className={`caja-regalo ${fase === 'abriendo' ? 'abriendo' : ''}`}
+        onClick={abrir}
+        disabled={fase === 'abriendo'}
+        aria-label="Descubrir a quién le toca"
+      >
+        <span className="caja-tapa" />
+        <span className="caja-cuerpo" />
+        <span className="caja-lazo" />
+      </button>
+      <button type="button" className="btn btn-rojo btn-grande" onClick={abrir} disabled={fase === 'abriendo'}>
+        {fase === 'abriendo' ? <RefreshCw className="girando" /> : <Gift />}
+        {fase === 'abriendo' ? 'Descifrando en tu dispositivo…' : 'Descubrir a quién le toca'}
+      </button>
+    </div>
+  );
+}
+
+export default function Resultado() {
+  const { id } = useParams();
+  const { hash } = useLocation();
+  const token = decodeURIComponent(hash.replace(/^#/, ''));
+  const { boveda, errorApertura, cargando, estado, trabajando, errorPaso, descubrir } = useCeremonia(id, token);
+
+  useEffect(() => {
+    document.title = 'Tu enlace privado · Intercambios Navideños';
+    return () => {
+      document.title = 'Intercambios Navideños';
+    };
+  }, []);
+
+  if (errorApertura) {
+    return (
+      <LayoutParticipante>
+        <div className="tarjeta-participante aparecer">
+          <div className="icono-circular rojo">
+            <Lock />
+          </div>
+          <h1>No pudimos abrir tu enlace</h1>
+          <p className="texto-suave">{errorApertura}</p>
+          <Link to={`/intercambio/${id}`} className="btn btn-primario">
+            Ir a la página del intercambio
+          </Link>
+        </div>
+      </LayoutParticipante>
+    );
+  }
+
+  if (cargando || !estado) {
+    return (
+      <LayoutParticipante>
+        <CargandoPagina texto="Abriendo tu credencial privada…" />
+      </LayoutParticipante>
+    );
+  }
+
+  const { intercambio, orden, etapa, n } = estado;
+  const yo = orden.find((p) => p.pid === boveda.pid);
+  const marcas = estado.marcas || {};
+  const mias = marcas[boveda.pid] || {};
+  const esperando =
+    etapa === 'entradas'
+      ? orden.filter((p) => !marcas[p.pid]?.entrada)
+      : etapa === 'mezcla'
+        ? estado.turno ? [estado.turno] : []
+        : etapa === 'sellado'
+          ? orden.filter((p) => !marcas[p.pid]?.dc)
+          : [];
+
+  if (!intercambio || !yo) {
+    return (
+      <LayoutParticipante>
+        <div className="tarjeta-participante aparecer">
+          <div className="icono-circular rojo">
+            <Lock />
+          </div>
+          <h1>Enlace no válido</h1>
+          <p className="texto-suave">Ya no formas parte de este intercambio o fue eliminado.</p>
+        </div>
+      </LayoutParticipante>
+    );
+  }
+
+  return (
+    <LayoutParticipante>
+      <div className="tarjeta-participante ancha aparecer">
+        <div className="participante-encabezado">
+          <span className="etiqueta-dorada">{intercambio.nombre}</span>
+          <h1 className="saludo-participante">¡Hola, {yo.nombre}! 🎄</h1>
+        </div>
+
+        {etapa === 'alerta' && (
+          <div className="aviso aviso-error">
+            <ShieldAlert />
+            <p>
+              Se detectó una inconsistencia en el sorteo y se detuvo para proteger los resultados. El organizador debe
+              reiniciarlo; después tendrás que registrarte de nuevo.
+            </p>
+          </div>
+        )}
+
+        {etapa === 'inscripcion' && (
+          <>
+            <div className="aviso aviso-info">
+              <Hourglass />
+              <p>
+                Ya estás registrado. El sorteo aún no comienza: cuando el organizador lo inicie, vuelve a abrir este
+                enlace y déjalo abierto unos momentos.
+              </p>
+            </div>
+            <p className="texto-suave centro">
+              {estado.registrados} de {n} participantes registrados
+            </p>
+          </>
+        )}
+
+        {['entradas', 'mezcla', 'sellado'].includes(etapa) && (
+          <div className="ceremonia">
+            <div className="ceremonia-cabecera">
+              <Shuffle className={trabajando ? 'girando-lento' : ''} />
+              <div>
+                <h2>Sorteo en curso</h2>
+                <p className="texto-suave">
+                  Mantén esta página abierta. Tu dispositivo completa su parte automáticamente.
+                </p>
+              </div>
+            </div>
+            <ol className="pasos-ceremonia">
+              <PasoCeremonia
+                titulo="Envío de tu entrada cifrada"
+                hecho={mias.entrada}
+                activo={etapa === 'entradas'}
+                detalle={`${estado.entradas}/${n} listas`}
+              />
+              <PasoCeremonia
+                titulo="Mezcla secreta por turnos"
+                hecho={estado.rondas === n}
+                activo={etapa === 'mezcla'}
+                detalle={
+                  etapa === 'mezcla' && estado.turno
+                    ? estado.turno.pid === yo.pid
+                      ? 'Es tu turno: mezclando…'
+                      : `Turno de ${estado.turno.nombre}`
+                    : `${estado.rondas}/${n} mezclas`
+                }
+              />
+              <PasoCeremonia
+                titulo="Sellado de resultados"
+                hecho={mias.dc}
+                activo={etapa === 'sellado'}
+                detalle={`${estado.sellos}/${n} sellados`}
+              />
+            </ol>
+            {esperando.length > 0 && !esperando.every((p) => p.pid === yo.pid) && (
+              <p className="esperando-a">
+                Esperando a que abran su enlace: <strong>{esperando.filter((p) => p.pid !== yo.pid).map((p) => p.nombre).join(', ')}</strong>
+              </p>
+            )}
+            {errorPaso && <p className="error-campo">{errorPaso}</p>}
+          </div>
+        )}
+
+        {etapa === 'listo' && <Revelacion descubrir={descubrir} intercambio={intercambio} nombrePropio={yo.nombre} />}
+
+        {etapa !== 'alerta' && (
+          <details className="detalles-enlace" open={etapa === 'inscripcion'}>
+            <summary>Guardar mi enlace privado</summary>
+            <GuardarEnlace id={id} token={token} nombreIntercambio={intercambio.nombre} compacto />
+          </details>
+        )}
+      </div>
+    </LayoutParticipante>
+  );
+}

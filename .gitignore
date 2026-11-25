@@ -1,0 +1,49 @@
+# Dependencias y build
+node_modules/
+dist/
+build/
+.vite/
+
+# Variables de entorno y secretos (NUNCA subir)
+.env
+.env.*
+!.env.example
+*.local
+
+# Llaves, certificados y credenciales
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.jks
+*.keystore
+serviceAccount*.json
+service-account*.json
+*-firebase-adminsdk-*.json
+credentials*.json
+secrets*.json
+.npmrc
+
+# Firebase / Netlify (cachés y estado local)
+.firebase/
+.netlify/
+*-debug.log
+firebase-debug.*.log
+ui-debug.log
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Claude Code (configuración local)
+.claude/settings.local.json
+
+# Editor / sistema operativo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

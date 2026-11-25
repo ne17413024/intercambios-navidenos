@@ -1,0 +1,137 @@
+{
+  "rules": {
+    "usuarios": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && auth.token.firebase.sign_in_provider !== 'anonymous'",
+        ".validate": "newData.hasChildren(['nombre', 'email'])",
+        "nombre": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
+        "email": { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "creado": { ".validate": "newData.isNumber()" },
+        "$otro": { ".validate": false }
+      }
+    },
+
+    "intercambios": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && query.orderByChild === 'owner' && query.equalTo === auth.uid",
+      ".indexOn": ["owner"],
+      "$ex": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && ((!data.exists() && newData.child('owner').val() === auth.uid) || (data.child('owner').val() === auth.uid && (!newData.exists() || newData.child('owner').val() === auth.uid)))",
+        ".validate": "$ex.matches(/^[A-Za-z0-9]{16,32}$/) && newData.hasChildren(['owner', 'nombre', 'fecha', 'estado', 'epoca', 'creado'])",
+        "owner": { ".validate": "newData.isString()" },
+        "nombre": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80" },
+        "descripcion": { ".validate": "newData.isString() && newData.val().length <= 500" },
+        "fecha": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)" },
+        "presupuestoMin": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000" },
+        "presupuestoMax": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000 && (!newData.parent().child('presupuestoMin').exists() || newData.val() >= newData.parent().child('presupuestoMin').val())" },
+        "estado": { ".validate": "(newData.val() === 'preparacion' || newData.val() === 'sorteo') && (newData.val() === 'sorteo' || data.val() !== 'sorteo' || newData.parent().child('epoca').val() > data.parent().child('epoca').val())" },
+        "epoca": { ".validate": "newData.isNumber() && (!data.exists() || newData.val() >= data.val())" },
+        "creado": { ".validate": "newData.isNumber()" },
+        "actualizado": { ".validate": "newData.isNumber()" },
+        "$otro": { ".validate": false }
+      }
+    },
+
+    "participantes": {
+      "$ex": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('intercambios').child($ex).child('owner').val() === auth.uid && (root.child('intercambios').child($ex).child('estado').val() === 'preparacion' || !newData.exists())",
+        "$pid": {
+          ".validate": "$pid.matches(/^[A-Za-z0-9]{12,32}$/) && newData.hasChildren(['nombre', 'orden'])",
+          "nombre": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
+          "orden": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 30" },
+          "$otro": { ".validate": false }
+        }
+      }
+    },
+
+    "registro": {
+      "$ex": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('intercambios').child($ex).child('owner').val() === auth.uid && !newData.exists()",
+        "$pid": {
+          ".write": "auth != null && root.child('intercambios').child($ex).child('estado').val() === 'preparacion' && ((!data.exists() && root.child('participantes').child($ex).child($pid).exists() && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists()) || (!newData.exists() && root.child('intercambios').child($ex).child('owner').val() === auth.uid))",
+          ".validate": "newData.hasChildren(['clave', 'fecha'])",
+          "clave": { ".validate": "newData.isString() && newData.val().length === 87" },
+          "fecha": { ".validate": "newData.isNumber() && newData.val() <= now" },
+          "$otro": { ".validate": false }
+        }
+      }
+    },
+
+    "secretos": {
+      "$ex": {
+        ".write": "auth != null && root.child('intercambios').child($ex).child('owner').val() === auth.uid && !newData.exists()",
+        "$pid": {
+          ".write": "auth != null && root.child('intercambios').child($ex).child('estado').val() === 'preparacion' && ((root.child('participantes').child($ex).child($pid).exists() && !root.child('registro').child($ex).child($pid).exists() && !root.child('sesiones').child($ex).child($pid).exists()) || (!newData.exists() && root.child('intercambios').child($ex).child('owner').val() === auth.uid))",
+          ".validate": "newData.isString() && newData.val().length === 43"
+        }
+      }
+    },
+
+    "sesiones": {
+      "$ex": {
+        ".write": "auth != null && root.child('intercambios').child($ex).child('owner').val() === auth.uid && !newData.exists()",
+        "$pid": {
+          ".write": "auth != null && !newData.exists() && root.child('intercambios').child($ex).child('estado').val() === 'preparacion' && root.child('intercambios').child($ex).child('owner').val() === auth.uid",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && newData.val() === root.child('secretos').child($ex).child($pid).val()",
+            ".validate": "newData.isString()"
+          }
+        }
+      }
+    },
+
+    "bovedas": {
+      "$ex": {
+        ".write": "auth != null && root.child('intercambios').child($ex).child('owner').val() === auth.uid && !newData.exists()",
+        "$id": {
+          ".read": "auth != null",
+          ".write": "auth != null && !data.exists() && root.child('intercambios').child($ex).child('estado').val() === 'preparacion'",
+          ".validate": "$id.matches(/^[A-Za-z0-9_-]{22}$/) && newData.isString() && newData.val().length < 4000"
+        }
+      }
+    },
+
+    "sorteo": {
+      "$ex": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('intercambios').child($ex).child('owner').val() === auth.uid && !newData.exists()",
+        "entradas": {
+          "$pid": {
+            ".write": "auth != null && !data.exists() && root.child('intercambios').child($ex).child('estado').val() === 'sorteo' && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists()",
+            ".validate": "newData.isString() && newData.val().length < 6000"
+          }
+        },
+        "rondas": {
+          "$pid": {
+            ".write": "auth != null && !data.exists() && root.child('intercambios').child($ex).child('estado').val() === 'sorteo' && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists() && root.child('sorteo').child($ex).child('entradas').child($pid).exists()",
+            ".validate": "newData.isString() && newData.val().length < 250000"
+          }
+        },
+        "dc": {
+          "$pid": {
+            ".write": "auth != null && !data.exists() && root.child('intercambios').child($ex).child('estado').val() === 'sorteo' && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists()",
+            ".validate": "newData.isString() && newData.val().length < 4000"
+          }
+        },
+        "marcas": {
+          "$pid": {
+            "$etapa": {
+              ".write": "auth != null && !data.exists() && root.child('intercambios').child($ex).child('estado').val() === 'sorteo' && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists()",
+              ".validate": "($etapa === 'entrada' || $etapa === 'ronda' || $etapa === 'dc') && newData.val() === true"
+            }
+          }
+        },
+        "alertas": {
+          "$pid": {
+            ".write": "auth != null && !data.exists() && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists()",
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          }
+        },
+        "$otro": { ".validate": false }
+      }
+    }
+  }
+}

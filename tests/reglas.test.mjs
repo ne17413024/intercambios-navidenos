@@ -1,0 +1,203 @@
+// Pruebas de las reglas de Realtime Database contra el emulador.
+// Ejecutar: npm run test:reglas   (requiere Java 11+)
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+
+const env = await initializeTestEnvironment({
+  projectId: 'demo-intercambios',
+  database: { rules: readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8'), host: '127.0.0.1', port: 9000 },
+});
+
+const owner = env.authenticatedContext('dueno', { firebase: { sign_in_provider: 'password' } }).database();
+const intruso = env.authenticatedContext('intruso', { firebase: { sign_in_provider: 'password' } }).database();
+const ana = env.authenticatedContext('anonAna', { firebase: { sign_in_provider: 'anonymous' } }).database();
+const anaOtroDispositivo = env.authenticatedContext('anonAna2', { firebase: { sign_in_provider: 'anonymous' } }).database();
+const beto = env.authenticatedContext('anonBeto', { firebase: { sign_in_provider: 'anonymous' } }).database();
+const nadie = env.unauthenticatedContext().database();
+
+const EX = 'ExchangeTest000000001';
+const PA = 'pidAnaAAAAAA01';
+const PB = 'pidBetoBBBBB02';
+const PC = 'pidCarlaCCCCC3';
+const W_ANA = 'A'.repeat(43);
+const W_BETO = 'B'.repeat(43);
+const CLAVE = 'K'.repeat(87);
+const intercambio = (extra = {}) => ({
+  owner: 'dueno', nombre: 'Navidad', fecha: '2026-12-24', estado: 'preparacion', epoca: 1, creado: 1, ...extra,
+});
+
+let fallos = 0;
+async function prueba(nombre, fn) {
+  try {
+    await fn();
+    console.log(`  ✔ ${nombre}`);
+  } catch (e) {
+    fallos++;
+    console.log(`  ✘ ${nombre}\n    ${e.message}`);
+  }
+}
+
+console.log('Reglas de seguridad');
+
+await prueba('nadie puede leer la raíz ni nodos completos', async () => {
+  await assertFails(owner.ref('/').get());
+  await assertFails(owner.ref('intercambios').get());
+  await assertFails(nadie.ref(`intercambios/${EX}`).get());
+});
+
+await prueba('un usuario anónimo no puede crear intercambios', async () => {
+  await assertFails(ana.ref(`intercambios/${EX}`).set({ ...intercambio(), owner: 'anonAna' }));
+});
+
+await prueba('el dueño crea su intercambio; nadie puede crearlo a nombre de otro', async () => {
+  await assertFails(intruso.ref(`intercambios/${EX}`).set(intercambio()));
+  await assertSucceeds(owner.ref(`intercambios/${EX}`).set(intercambio()));
+  await assertSucceeds(owner.ref(`participantes/${EX}`).set({ [PA]: { nombre: 'Ana', orden: 0 }, [PB]: { nombre: 'Beto', orden: 1 }, [PC]: { nombre: 'Carla', orden: 2 } }));
+});
+
+await prueba('presupuesto mínimo mayor que el máximo es rechazado', async () => {
+  await assertFails(owner.ref(`intercambios/${EX}`).update({ presupuestoMin: 500, presupuestoMax: 100 }));
+  await assertSucceeds(owner.ref(`intercambios/${EX}`).update({ presupuestoMin: 100, presupuestoMax: 500 }));
+});
+
+await prueba('otro usuario no puede editar, borrar ni listar el intercambio ajeno', async () => {
+  await assertFails(intruso.ref(`intercambios/${EX}/nombre`).set('Hackeado'));
+  await assertFails(intruso.ref(`intercambios/${EX}`).remove());
+  await assertFails(intruso.ref(`participantes/${EX}/${PA}/nombre`).set('X'));
+  await assertSucceeds(intruso.ref('intercambios').orderByChild('owner').equalTo('intruso').get());
+  await assertFails(intruso.ref('intercambios').orderByChild('owner').equalTo('dueno').get());
+  await assertSucceeds(owner.ref('intercambios').orderByChild('owner').equalTo('dueno').get());
+});
+
+await prueba('perfiles: solo el propio usuario lee y escribe', async () => {
+  await assertSucceeds(owner.ref('usuarios/dueno').set({ nombre: 'Dueño', email: 'd@x.com', creado: 1 }));
+  await assertFails(intruso.ref('usuarios/dueno').get());
+  await assertFails(intruso.ref('usuarios/dueno/nombre').set('X'));
+});
+
+await prueba('registro del participante: credencial, sesión, bóveda y clave pública', async () => {
+  await assertSucceeds(ana.ref(`bovedas/${EX}/${'v'.repeat(22)}`).set('bovedaCifrada'));
+  await assertSucceeds(ana.ref(`secretos/${EX}/${PA}`).set(W_ANA));
+  await assertFails(ana.ref(`sesiones/${EX}/${PA}/anonAna`).set(W_BETO)); // credencial incorrecta
+  await assertSucceeds(ana.ref(`sesiones/${EX}/${PA}/anonAna`).set(W_ANA));
+  await assertSucceeds(ana.ref(`registro/${EX}/${PA}`).set({ clave: CLAVE, fecha: Date.now() - 1000 }));
+});
+
+await prueba('nadie puede reclamar dos veces el mismo participante', async () => {
+  await assertFails(beto.ref(`secretos/${EX}/${PA}`).set(W_BETO));
+  await assertFails(beto.ref(`registro/${EX}/${PA}`).set({ clave: CLAVE, fecha: 1 }));
+  await assertFails(beto.ref(`sesiones/${EX}/${PA}/anonBeto`).set(W_BETO));
+});
+
+await prueba('un reclamo a medias (sin sesión) puede retomarse; uno completo no', async () => {
+  await assertSucceeds(beto.ref(`secretos/${EX}/${PC}`).set(W_BETO)); // se interrumpe antes de la sesión
+  await assertSucceeds(ana.ref(`secretos/${EX}/${PC}`).set(W_ANA)); // se puede retomar
+  await assertSucceeds(ana.ref(`sesiones/${EX}/${PC}/anonAna`).set(W_ANA));
+  await assertFails(beto.ref(`secretos/${EX}/${PC}`).set(W_BETO)); // ya tiene sesión: bloqueado
+  await assertFails(beto.ref(`secretos/${EX}/${PA}`).set(W_BETO)); // ya registrado: bloqueado
+});
+
+await prueba('las credenciales y sesiones no son legibles por nadie (ni el organizador)', async () => {
+  await assertFails(owner.ref(`secretos/${EX}`).get());
+  await assertFails(owner.ref(`secretos/${EX}/${PA}`).get());
+  await assertFails(ana.ref(`secretos/${EX}/${PA}`).get());
+  await assertFails(owner.ref(`sesiones/${EX}`).get());
+});
+
+await prueba('las bóvedas no se pueden listar; solo leer con su identificador secreto', async () => {
+  await assertFails(owner.ref(`bovedas/${EX}`).get());
+  await assertSucceeds(anaOtroDispositivo.ref(`bovedas/${EX}/${'v'.repeat(22)}`).get());
+  await assertFails(owner.ref(`bovedas/${EX}/${'v'.repeat(22)}`).set('otra'));
+});
+
+await prueba('el participante puede vincular un nuevo dispositivo solo con su credencial', async () => {
+  await assertSucceeds(anaOtroDispositivo.ref(`sesiones/${EX}/${PA}/anonAna2`).set(W_ANA));
+  await assertFails(anaOtroDispositivo.ref(`sesiones/${EX}/${PA}/anonAna`).set(W_ANA)); // uid ajeno
+});
+
+await prueba('el organizador no puede escribir el registro de un participante', async () => {
+  await assertFails(owner.ref(`registro/${EX}/${PB}`).set({ clave: CLAVE, fecha: 1 }));
+  await assertFails(owner.ref(`registro/${EX}/${PA}/clave`).set(CLAVE.replace('K', 'Z')));
+});
+
+// Beto se registra
+await assertSucceeds(beto.ref(`secretos/${EX}/${PB}`).set(W_BETO));
+await assertSucceeds(beto.ref(`sesiones/${EX}/${PB}/anonBeto`).set(W_BETO));
+await assertSucceeds(beto.ref(`registro/${EX}/${PB}`).set({ clave: CLAVE, fecha: 1 }));
+
+await prueba('no se puede escribir el sorteo antes de iniciarlo', async () => {
+  await assertFails(ana.ref(`sorteo/${EX}/entradas/${PA}`).set('cebolla'));
+});
+
+await assertSucceeds(owner.ref(`intercambios/${EX}/estado`).set('sorteo'));
+
+await prueba('tras iniciar el sorteo los participantes quedan bloqueados', async () => {
+  await assertFails(owner.ref(`participantes/${EX}/${PA}/nombre`).set('Otra'));
+  await assertFails(owner.ref(`participantes/${EX}/pidNuevoCCCCC3`).set({ nombre: 'Nuevo', orden: 2 }));
+  await assertFails(owner.ref(`participantes/${EX}/${PA}`).remove());
+  await assertFails(owner.ref(`registro/${EX}/${PA}`).remove());
+  await assertFails(beto.ref(`secretos/${EX}/pidNuevoCCCCC3`).set(W_BETO));
+});
+
+await prueba('volver a preparación sin reinicio controlado (nueva época) es rechazado', async () => {
+  await assertFails(owner.ref(`intercambios/${EX}/estado`).set('preparacion'));
+});
+
+await prueba('cada participante solo escribe su propia entrada, una sola vez', async () => {
+  await assertFails(owner.ref(`sorteo/${EX}/entradas/${PA}`).set('falsa'));
+  await assertFails(beto.ref(`sorteo/${EX}/entradas/${PA}`).set('falsa'));
+  await assertSucceeds(ana.ref(`sorteo/${EX}/entradas/${PA}`).set('cebolla'));
+  await assertSucceeds(anaOtroDispositivo.ref(`sorteo/${EX}/marcas/${PA}/entrada`).set(true));
+  await assertFails(ana.ref(`sorteo/${EX}/entradas/${PA}`).set('otra'));
+  await assertFails(ana.ref(`sorteo/${EX}/entradas/${PA}`).remove());
+});
+
+await prueba('rondas de mezcla y vectores: autoría verificada y sin sobrescritura', async () => {
+  await assertFails(beto.ref(`sorteo/${EX}/rondas/${PB}`).set('[]')); // sin entrada previa
+  await assertSucceeds(ana.ref(`sorteo/${EX}/rondas/${PA}`).set('{"lista":[]}'));
+  await assertFails(ana.ref(`sorteo/${EX}/rondas/${PA}`).set('{"lista":["x"]}'));
+  await assertFails(owner.ref(`sorteo/${EX}/dc/${PA}`).set('v'));
+  await assertSucceeds(ana.ref(`sorteo/${EX}/dc/${PA}`).set('v'));
+  await assertFails(ana.ref(`sorteo/${EX}/dc/${PA}`).set('w'));
+  await assertFails(ana.ref(`sorteo/${EX}/resultados`).set('x'));
+});
+
+await prueba('el organizador no puede alterar el sorteo, solo eliminarlo completo', async () => {
+  await assertFails(owner.ref(`sorteo/${EX}/rondas/${PA}`).set('{"lista":["x"]}'));
+  await assertFails(owner.ref(`sorteo/${EX}/alertas/${PA}`).set('falsa'));
+});
+
+await prueba('reinicio controlado: nueva época e invalidación de credenciales', async () => {
+  await assertSucceeds(
+    owner.ref().update({
+      [`intercambios/${EX}/estado`]: 'preparacion',
+      [`intercambios/${EX}/epoca`]: 2,
+      [`registro/${EX}`]: null,
+      [`secretos/${EX}`]: null,
+      [`sesiones/${EX}`]: null,
+      [`bovedas/${EX}`]: null,
+      [`sorteo/${EX}`]: null,
+    }),
+  );
+  // La antigua credencial de Ana ya no sirve para vincular sesiones.
+  await assertFails(ana.ref(`sesiones/${EX}/${PA}/anonAna`).set(W_ANA));
+});
+
+await prueba('otro usuario no puede borrar datos del intercambio; el dueño sí lo elimina todo', async () => {
+  await assertFails(intruso.ref().update({ [`participantes/${EX}`]: null }));
+  await assertSucceeds(
+    owner.ref().update({
+      [`intercambios/${EX}`]: null,
+      [`participantes/${EX}`]: null,
+      [`registro/${EX}`]: null,
+      [`secretos/${EX}`]: null,
+      [`sesiones/${EX}`]: null,
+      [`bovedas/${EX}`]: null,
+      [`sorteo/${EX}`]: null,
+    }),
+  );
+});
+
+await env.cleanup();
+console.log(fallos ? `\n${fallos} prueba(s) fallaron` : '\nTodas las pruebas de reglas pasaron');
+process.exit(fallos ? 1 : 0);
