@@ -37,8 +37,26 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      # Java es necesario para los emuladores de Firebase.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Caché de los emuladores de Firebase
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ hashFiles('package-lock.json') }}
+
       - name: Pruebas del protocolo criptográfico
         run: npm run test:crypto
+
+      - name: Pruebas de las reglas de seguridad (emulador)
+        run: npm run test:reglas
+
+      - name: Pruebas de extremo a extremo (emuladores)
+        run: npm run test:e2e
 
       - name: Verificar que existan los secretos
         if: github.event_name != 'pull_request'
