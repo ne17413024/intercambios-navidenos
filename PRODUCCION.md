@@ -71,14 +71,14 @@ evita que otros sitios o scripts la usen con tu proyecto.
 `requests-from-referer-…-are-blocked`): falta un dominio en el paso 3. Para
 salir del paso rápido, vuelve la restricción de aplicación a *Ninguna*.
 
-## ⬜ 3. Protección contra enumeración de correos
+## ✅ 3. Protección contra enumeración de correos
 
 **Firebase → Authentication → Configuración → Acciones del usuario →**
 activa **Protección contra la enumeración de correos electrónicos**. Evita que
 alguien averigüe qué correos tienen cuenta (por ejemplo, desde "Recuperar
 contraseña").
 
-## ⬜ 4. Correos de Authentication en español
+## ✅ 4. Correos de Authentication en español
 
 **Firebase → Authentication → Plantillas.**
 
@@ -87,20 +87,41 @@ contraseña").
 - Opcional: cambia el nombre del remitente y la dirección de respuesta
   (`sorteosecreto.web@gmail.com`).
 
-## ⬜ 5. App Check con reCAPTCHA
+## ⬜ 5. App Check con reCAPTCHA Enterprise (registrado; falta aplicar)
 
-Bloquea peticiones a la base de datos que no vengan de tu sitio (bots,
-scripts). Requiere código en `src/firebase/config.js`.
+Bloquea peticiones a la base de datos y a Auth que no vengan de tu sitio (bots,
+scripts). **El código ya está** en `src/firebase/config.js`: se activa solo
+cuando existe la variable `VITE_RECAPTCHA_SITE_KEY`. La CSP ya permite los
+dominios de reCAPTCHA.
 
-1. Registra el sitio en **reCAPTCHA Enterprise** o **reCAPTCHA v3** y obtén la
-   *site key* (es pública).
-2. **Firebase → App Check →** registra la app web con esa key.
-3. Agregar el código de App Check al proyecto (pendiente) y la variable de la
-   site key.
-4. Agregar **Firebase App Check API** a las APIs permitidas de la key (paso 2).
-5. Primero dejar App Check en modo *monitoreo*; cuando las métricas muestren
-   solo tráfico verificado, **aplicar** (*enforce*) en Realtime Database y
-   Authentication.
+1. **Google Cloud → Seguridad → reCAPTCHA** (habilita la API *reCAPTCHA
+   Enterprise* si lo pide) → **Crear clave**:
+   - Tipo de aplicación: **Sitio web**.
+   - Dominios: `sorteo-secreto.netlify.app` y `localhost`.
+   - **No** marques "usar desafío de casilla" (debe ser por puntuación).
+   - Copia el **ID de la clave** (site key, es pública).
+2. **Firebase → App Check → Apps →** tu app web → **reCAPTCHA Enterprise** →
+   pega la site key → Guardar.
+3. **GitHub → Settings → Secrets and variables → Actions → Variables →**
+   crea `VITE_RECAPTCHA_SITE_KEY` con la site key. (Para `npm run dev`, ponla
+   también en tu `.env`.) El siguiente deploy ya manda los tokens.
+4. Agrega **Firebase App Check API** a las APIs permitidas de la key (paso 2).
+5. **No apliques todavía.** Deja App Check en *monitoreo* unos días. En
+   Firebase → App Check → APIs, cuando *Realtime Database* y *Authentication*
+   muestren casi todo como **verificado**, pulsa **Aplicar** en cada una.
+
+**Desarrollo local:** con la site key en `.env`, `npm run dev` imprime en la
+consola del navegador un *token de depuración*. Regístralo en Firebase → App
+Check → ⋮ → *Administrar tokens de depuración*, o las peticiones locales
+fallarán cuando ya esté aplicado. Los emuladores no usan App Check.
+
+## ✅ Content-Security-Policy
+
+Está en `netlify.toml` y `firebase.json`. Solo permite Firebase (Auth, Realtime
+Database), Google Sign-In, reCAPTCHA y Google Fonts. Si agregas otro servicio
+externo (analítica, imágenes de otro sitio…), añade su dominio en **ambos**
+archivos o el navegador lo bloqueará (se ve en la consola como
+`Refused to … because it violates the Content Security Policy`).
 
 ## ⬜ 6. Límites del plan gratuito (Spark)
 

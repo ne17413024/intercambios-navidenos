@@ -31,6 +31,8 @@ jobs:
       VITE_CONTACTO_EMAIL: ${{ vars.VITE_CONTACTO_EMAIL }}
       VITE_RESPONSABLE_DOMICILIO: ${{ vars.VITE_RESPONSABLE_DOMICILIO }}
       VITE_SITIO_URL: ${{ vars.VITE_SITIO_URL }}
+      # Site key de reCAPTCHA Enterprise para App Check (pública). Vacía = App Check apagado.
+      VITE_RECAPTCHA_SITE_KEY: ${{ vars.VITE_RECAPTCHA_SITE_KEY }}
     steps:
       - uses: actions/checkout@v4
 
