@@ -15,6 +15,8 @@ import EditarIntercambio from './pages/EditarIntercambio.jsx';
 import Participar from './pages/Participar.jsx';
 import Resultado from './pages/Resultado.jsx';
 import Perfil from './pages/Perfil.jsx';
+import Privacidad from './pages/Privacidad.jsx';
+import Terminos from './pages/Terminos.jsx';
 import { configuracionCompleta } from './firebase/config.js';
 
 function NoEncontrado() {
@@ -58,6 +60,8 @@ export default function App() {
             <Route path="/intercambio/:id" element={<Participar />} />
             <Route path="/intercambio/:id/unirse/:pid" element={<Participar />} />
             <Route path="/intercambio/:id/resultado" element={<Resultado />} />
+            <Route path="/privacidad" element={<Privacidad />} />
+            <Route path="/terminos" element={<Terminos />} />
             <Route path="*" element={<NoEncontrado />} />
           </Routes>
         </BrowserRouter>

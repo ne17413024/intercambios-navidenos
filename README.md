@@ -166,3 +166,16 @@ src/
   utils/        desarreglo, aleatoriedad, validación, formato, estados, errores
 tests/          Pruebas del protocolo, de las reglas y de extremo a extremo
 ```
+
+## Aviso de privacidad y términos
+
+Las páginas `/privacidad` y `/terminos` muestran el nombre y el correo de quien
+opera el sitio, tomados de `VITE_RESPONSABLE_NOMBRE`, `VITE_CONTACTO_EMAIL` y (opcional)
+`VITE_RESPONSABLE_DOMICILIO`
+(en `.env`, o como *Variables* de GitHub Actions para el despliegue). Si montas
+tu propia copia, pon **tus** datos y revisa que el texto describa tu
+instalación (proveedores, ubicación de servidores, etc.).
+
+## Licencia
+
+[MIT](LICENSE) © 2026 Natanael Jaime Janacua Elias

@@ -3,6 +3,7 @@ import { Gift, ShieldCheck, Share2, Sparkles, UserPlus, LogIn, Lock, Shuffle, Ey
 import Logo from '../components/Logo.jsx';
 import Nieve from '../components/Nieve.jsx';
 import { useAuth } from '../hooks/useAuth.js';
+import PieLegal from '../components/PieLegal.jsx';
 
 const PASOS = [
   { icono: Sparkles, titulo: 'Crea tu intercambio', texto: 'Ponle nombre, fecha, presupuesto y agrega a los participantes.' },
@@ -113,9 +114,7 @@ export default function Landing() {
         </Link>
       </section>
 
-      <footer className="pie">
-        <div className="contenedor">Hecho con cariño para estas fiestas · Intercambios Navideños</div>
-      </footer>
+      <PieLegal />
     </div>
   );
 }

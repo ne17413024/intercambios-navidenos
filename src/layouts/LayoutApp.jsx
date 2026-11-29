@@ -2,6 +2,7 @@ import { Outlet, NavLink } from 'react-router-dom';
 import { LayoutGrid } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
 import { useAuth } from '../hooks/useAuth.js';
+import PieLegal from '../components/PieLegal.jsx';
 
 export default function LayoutApp() {
   const { nombre } = useAuth();
@@ -25,9 +26,7 @@ export default function LayoutApp() {
       <main className="principal">
         <Outlet />
       </main>
-      <footer className="pie">
-        <div className="contenedor">Hecho con cariño para estas fiestas · Intercambios Navideños</div>
-      </footer>
+      <PieLegal />
     </div>
   );
 }

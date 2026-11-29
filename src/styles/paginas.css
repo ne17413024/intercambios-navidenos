@@ -1961,3 +1961,84 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Páginas legales y pies ---------- */
+
+.pie .contenedor {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+
+.pie-enlaces {
+  display: inline-flex;
+  gap: 0.5rem;
+}
+
+.pie-enlaces a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.participante-pie .contenedor {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+}
+
+.participante-pie .pie-enlaces a:hover {
+  color: var(--dorado-300);
+}
+
+.auth-legal {
+  margin: 1rem 0 0;
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+}
+
+.legal-cabecera {
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--borde);
+  background: var(--blanco);
+}
+
+.legal {
+  line-height: 1.65;
+}
+
+.legal h1 {
+  margin-bottom: 0.25rem;
+}
+
+.legal h2 {
+  font-size: 1.2rem;
+  margin: 1.75rem 0 0.5rem;
+}
+
+.legal h3 {
+  font-family: var(--fuente);
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 1rem 0 0.35rem;
+}
+
+.legal p,
+.legal ul {
+  margin: 0 0 0.75rem;
+}
+
+.legal ul {
+  padding-left: 1.25rem;
+}
+
+.legal li + li {
+  margin-top: 0.3rem;
+}
+
+.legal code {
+  font-size: 0.85em;
+}
