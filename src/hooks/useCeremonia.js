@@ -91,7 +91,7 @@ export function useCeremonia(id, token) {
     const pid = await descubrirResultado(id, boveda, estado.orden);
     const persona = estado.orden.find((p) => p.pid === pid);
     if (!persona) throw new Error('Resultado inválido');
-    return persona.nombre;
+    return { pid: persona.pid, nombre: persona.nombre };
   }, [id, boveda, estado]);
 
   const errorDatos = [intercambio, participantes].find((x) => x.error)?.error;

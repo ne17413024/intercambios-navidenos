@@ -167,6 +167,47 @@ await prueba('el organizador no puede alterar el sorteo, solo eliminarlo complet
   await assertFails(owner.ref(`sorteo/${EX}/alertas/${PA}`).set('falsa'));
 });
 
+await prueba('lista de deseos: solo el participante la edita, incluso durante el sorteo', async () => {
+  const lista = { e0: { url: 'https://www.amazon.com.mx/dp/B000', nota: 'Talla M' }, e1: { url: 'http://tienda.mx/x' } };
+  await assertSucceeds(ana.ref(`deseos/${EX}/${PA}`).set(lista));
+  await assertSucceeds(anaOtroDispositivo.ref(`deseos/${EX}/${PA}/e2`).set({ url: 'https://otra.mx/y' }));
+  await assertFails(beto.ref(`deseos/${EX}/${PA}`).set(lista)); // lista ajena
+  await assertFails(owner.ref(`deseos/${EX}/${PA}`).set(lista)); // el organizador no escribe por otros
+  await assertFails(intruso.ref(`deseos/${EX}/${PB}`).set(lista)); // sin sesión vinculada
+  await assertFails(beto.ref(`deseos/${EX}/pidNadieXXXXX9`).set(lista)); // participante inexistente
+});
+
+await prueba('lista de deseos: solo enlaces http(s) válidos y con formato fijo', async () => {
+  const d = (v) => beto.ref(`deseos/${EX}/${PB}`).set(v);
+  await assertFails(d({ e0: { url: 'javascript:alert(1)' } }));
+  await assertFails(d({ e0: { url: 'https://a.mx/con espacio' } }));
+  await assertFails(d({ e0: { url: `https://a.mx/${'x'.repeat(500)}` } }));
+  await assertFails(d({ e0: { url: 'https://a.mx', nota: 'n'.repeat(81) } }));
+  await assertFails(d({ e0: { url: 'https://a.mx', precio: 10 } }));
+  await assertFails(d({ e8: { url: 'https://a.mx' } }));
+  await assertFails(d({ e0: { nota: 'sin enlace' } }));
+  await assertSucceeds(d({ e7: { url: 'https://a.mx' } }));
+  await assertSucceeds(beto.ref(`deseos/${EX}/${PB}`).remove());
+});
+
+await prueba('lista de deseos: legible para el intercambio; el organizador solo puede borrarla', async () => {
+  await assertSucceeds(beto.ref(`deseos/${EX}`).get());
+  await assertSucceeds(owner.ref(`deseos/${EX}`).get());
+  await assertFails(nadie.ref(`deseos/${EX}`).get());
+  await assertFails(owner.ref(`deseos/${EX}/${PA}/e0/nota`).set('Cambiada'));
+  await assertFails(intruso.ref(`deseos/${EX}/${PA}`).remove());
+  await assertFails(owner.ref(`deseos/${EX}/${PA}/e2`).remove()); // no puede editar la lista quitando partes
+  await assertSucceeds(owner.ref(`deseos/${EX}/${PA}`).remove()); // sí borrarla completa (al liberar o eliminar)
+});
+
+await prueba('ideas del organizador: solo el dueño, solo enlaces http(s)', async () => {
+  await assertSucceeds(owner.ref(`intercambios/${EX}/ideas`).set({ e0: { url: 'https://liverpool.com.mx/p', nota: 'Termo' } }));
+  await assertFails(owner.ref(`intercambios/${EX}/ideas`).set({ e0: { url: 'data:text/html,hola' } }));
+  await assertFails(owner.ref(`intercambios/${EX}/ideas`).set({ x: { url: 'https://a.mx' } }));
+  await assertFails(intruso.ref(`intercambios/${EX}/ideas`).set({ e0: { url: 'https://a.mx' } }));
+  await assertFails(ana.ref(`intercambios/${EX}/ideas/e1`).set({ url: 'https://a.mx' }));
+});
+
 await prueba('reinicio controlado: nueva época e invalidación de credenciales', async () => {
   await assertSucceeds(
     owner.ref().update({
@@ -194,6 +235,7 @@ await prueba('otro usuario no puede borrar datos del intercambio; el dueño sí 
       [`sesiones/${EX}`]: null,
       [`bovedas/${EX}`]: null,
       [`sorteo/${EX}`]: null,
+      [`deseos/${EX}`]: null,
     }),
   );
 });

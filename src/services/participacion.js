@@ -17,6 +17,7 @@ import {
   ErrorProtocolo,
 } from './protocolo.js';
 import { esPermisoDenegado } from '../utils/errores.js';
+import { aMapaEnlaces } from '../utils/enlaces.js';
 
 const leer = async (ruta) => {
   const snap = await get(ref(db, ruta));
@@ -128,6 +129,16 @@ export async function abrirEnlacePrivado(idIntercambio, token) {
     throw new ErrorProtocolo('clave', 'Tu registro fue alterado. Pide al organizador que reinicie el sorteo.');
   }
   return boveda;
+}
+
+// ---------- Lista de deseos ----------
+
+/**
+ * Guarda (o borra, si queda vacía) la lista de deseos del participante. Las
+ * reglas solo lo permiten desde un dispositivo vinculado con su credencial.
+ */
+export async function guardarDeseos(idIntercambio, pid, lista) {
+  await set(ref(db, `deseos/${idIntercambio}/${pid}`), aMapaEnlaces(lista));
 }
 
 // ---------- Ceremonia ----------

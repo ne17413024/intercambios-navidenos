@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { CalendarDays, Wallet, UserRound, BadgeCheck, KeyRound, ArrowRight, Lock, PartyPopper, ShieldCheck } from 'lucide-react';
+import { CalendarDays, Wallet, UserRound, BadgeCheck, KeyRound, ArrowRight, Lock, PartyPopper, ShieldCheck, Lightbulb } from 'lucide-react';
 import LayoutParticipante from '../layouts/LayoutParticipante.jsx';
 import CargandoPagina, { Spinner } from '../components/Cargando.jsx';
 import GuardarEnlace from '../components/GuardarEnlace.jsx';
@@ -11,6 +11,8 @@ import { registrarParticipante, tokenRecordado, recordarToken } from '../service
 import { ordenarParticipantes } from '../services/protocolo.js';
 import { formatearFecha, textoPresupuesto } from '../utils/formato.js';
 import { mensajeError } from '../utils/errores.js';
+import { aListaEnlaces } from '../utils/enlaces.js';
+import { ListaEnlaces } from '../components/Enlaces.jsx';
 
 function TarjetaMensaje({ icono: Icono, titulo, children }) {
   return (
@@ -110,6 +112,14 @@ export default function Participar() {
         )}
       </ul>
       {datos.descripcion && <p className="texto-suave">{datos.descripcion}</p>}
+      {aListaEnlaces(datos.ideas).length > 0 && (
+        <details className="detalles-ideas">
+          <summary>
+            <Lightbulb size={16} /> Ideas de regalo del organizador
+          </summary>
+          <ListaEnlaces enlaces={aListaEnlaces(datos.ideas)} />
+        </details>
+      )}
     </div>
   );
 
@@ -124,7 +134,7 @@ export default function Participar() {
           <h1>¡Ya estás dentro, {persona?.nombre}!</h1>
           <p className="texto-suave">
             Guarda tu enlace privado. Cuando el organizador inicie el sorteo, ábrelo y deja la página abierta unos
-            momentos para que tu teléfono complete su parte.
+            momentos para que tu teléfono complete su parte. Ahí también puedes armar tu lista de deseos (opcional).
           </p>
           <GuardarEnlace id={id} token={token} nombreIntercambio={datos.nombre} />
           <button type="button" className="btn btn-rojo btn-grande btn-bloque" onClick={() => navigate(`/intercambio/${id}/resultado#${token}`)}>

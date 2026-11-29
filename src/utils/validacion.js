@@ -49,5 +49,6 @@ export function aDatos(f) {
     presupuestoMin: aNumero(f.presupuestoMin),
     presupuestoMax: aNumero(f.presupuestoMax),
     participantes: f.participantes.map((p) => ({ pid: p.pid, nombre: normalizarNombre(p.nombre) })),
+    ideas: f.ideas || [],
   };
 }

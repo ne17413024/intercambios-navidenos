@@ -1794,3 +1794,170 @@
   display: grid;
   gap: 0.35rem;
 }
+
+/* ---------- Enlaces de productos (ideas y listas de deseos) ---------- */
+
+.lista-enlaces {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+  text-align: left;
+}
+
+.enlace-producto {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  flex: 1;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio-sm);
+  background: var(--blanco);
+  color: var(--texto);
+  text-decoration: none;
+  transition: border-color var(--transicion), box-shadow var(--transicion);
+}
+
+.enlace-producto:hover {
+  border-color: var(--verde-200);
+  box-shadow: var(--sombra-sm);
+}
+
+.enlace-producto-icono {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--verde-50);
+  color: var(--verde-700);
+}
+
+.enlace-producto-icono svg,
+.enlace-producto-salida {
+  width: 1rem;
+  height: 1rem;
+}
+
+.enlace-producto-salida {
+  flex: none;
+  color: var(--texto-suave);
+}
+
+.enlace-producto-texto {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.enlace-producto-texto strong,
+.enlace-producto-texto span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.enlace-producto-texto strong {
+  font-size: 0.93rem;
+  font-weight: 600;
+}
+
+.enlace-producto-texto span {
+  font-size: 0.8rem;
+}
+
+.enlace-editable {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.editor-enlaces {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.agregar-enlace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  gap: 0.6rem;
+  align-items: start;
+}
+
+.agregar-enlace .error-campo {
+  grid-column: 1 / -1;
+}
+
+.ideas-regalo {
+  width: 100%;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.ideas-regalo .etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.4rem;
+}
+
+.mis-deseos {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.mis-deseos > p {
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.mis-deseos summary,
+.detalles-ideas summary,
+.deseos-participante summary {
+  display: list-item;
+}
+
+.mis-deseos summary svg,
+.detalles-ideas summary svg,
+.deseos-participante summary svg {
+  vertical-align: -2px;
+  margin-right: 0.15rem;
+}
+
+.detalles-ideas {
+  max-width: 65ch;
+  text-align: left;
+}
+
+.detalles-ideas summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--verde-800);
+  margin-bottom: 0.5rem;
+}
+
+.deseos-participante {
+  margin-top: 0.35rem;
+}
+
+.deseos-participante summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--rojo-600);
+}
+
+.deseos-participante .lista-enlaces {
+  margin-top: 0.45rem;
+}
+
+@media (max-width: 640px) {
+  .agregar-enlace {
+    grid-template-columns: 1fr;
+  }
+}

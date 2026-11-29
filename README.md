@@ -79,6 +79,8 @@ Firebase y nunca se sube al repositorio.
 | `usuarios/{uid}` | Perfil (nombre, correo) | El propio usuario | El propio usuario (no anónimo) |
 | `intercambios/{id}` | Nombre, fecha, presupuesto, estado, época, `owner` | Quien conozca el ID; listado solo con consulta `owner == uid` | Solo el creador |
 | `participantes/{id}/{pid}` | Nombre y turno | Quien conozca el ID | Solo el creador y **solo en preparación** |
+| `intercambios/{id}/ideas` | Ideas de regalo del organizador (enlaces http/https, máx. 8, opcional) | Quien conozca el ID | Solo el creador |
+| `deseos/{id}/{pid}` | Lista de deseos del participante (enlaces http/https, máx. 8, opcional) | Quien conozca el ID (se lee completa para no revelar a quién le regalas) | El participante desde su enlace privado, en cualquier etapa; el creador solo puede borrarla |
 | `registro/{id}/{pid}` | Clave pública de mezcla del participante | Quien conozca el ID | El participante (una vez); el creador solo puede borrar |
 | `secretos/{id}/{pid}` | Credencial de escritura derivada del token | **Nadie** | Al registrarse; el creador solo puede borrar |
 | `sesiones/{id}/{pid}/{uid}` | Vincula un dispositivo al participante | **Nadie** | Solo quien presenta la credencial correcta |

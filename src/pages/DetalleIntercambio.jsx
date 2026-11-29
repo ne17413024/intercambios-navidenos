@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, CalendarDays, Wallet, Pencil, Trash2, Users, Link2, BadgeCheck, Clock, ShieldCheck,
-  Shuffle, RotateCcw, Play, ShieldAlert, Unlink, Lock, Gift, Info,
+  Shuffle, RotateCcw, Play, ShieldAlert, Unlink, Lock, Gift, Info, Heart, Lightbulb,
 } from 'lucide-react';
 import { useTiempoReal } from '../hooks/useTiempoReal.js';
 import { useAuth, useToast } from '../hooks/useAuth.js';
@@ -17,6 +17,8 @@ import {
   formatearFecha, textoPresupuesto, enlaceGeneral, enlaceInvitacion, diasRestantes,
 } from '../utils/formato.js';
 import { mensajeError } from '../utils/errores.js';
+import { aListaEnlaces } from '../utils/enlaces.js';
+import { ListaEnlaces } from '../components/Enlaces.jsx';
 
 function BarraPaso({ etiqueta, valor, total, activo }) {
   const pct = total ? Math.round((valor / total) * 100) : 0;
@@ -45,6 +47,7 @@ export default function DetalleIntercambio() {
   const registro = useTiempoReal(`registro/${id}`);
   const marcas = useTiempoReal(`sorteo/${id}/marcas`);
   const alertas = useTiempoReal(`sorteo/${id}/alertas`);
+  const deseos = useTiempoReal(`deseos/${id}`);
   const [dialogo, setDialogo] = useState(null); // 'eliminar' | 'iniciar' | 'reiniciar' | { liberar }
 
   const datos = intercambio.datos;
@@ -128,6 +131,14 @@ export default function DetalleIntercambio() {
             </li>
           </ul>
           {datos.descripcion && <p className="detalle-descripcion">{datos.descripcion}</p>}
+          {aListaEnlaces(datos.ideas).length > 0 && (
+            <details className="detalles-ideas">
+              <summary>
+                <Lightbulb size={16} /> Ideas de regalo ({aListaEnlaces(datos.ideas).length})
+              </summary>
+              <ListaEnlaces enlaces={aListaEnlaces(datos.ideas)} />
+            </details>
+          )}
         </div>
         <div className="fila">
           <button type="button" className="btn btn-secundario" onClick={() => navigate(`/intercambios/${id}/editar`)}>
@@ -251,6 +262,7 @@ export default function DetalleIntercambio() {
             <ul className="tabla-participantes">
               {orden.map((p) => {
                 const reg = registro.datos?.[p.pid];
+                const susDeseos = aListaEnlaces(deseos.datos?.[p.pid]);
                 return (
                   <li key={p.pid}>
                     <span className="avatar">{p.nombre.charAt(0).toUpperCase()}</span>
@@ -264,6 +276,14 @@ export default function DetalleIntercambio() {
                         <span className="estado-enlace pendiente">
                           <Clock size={15} /> Pendiente de registrarse
                         </span>
+                      )}
+                      {susDeseos.length > 0 && (
+                        <details className="deseos-participante">
+                          <summary>
+                            <Heart size={14} /> Lista de deseos ({susDeseos.length})
+                          </summary>
+                          <ListaEnlaces enlaces={susDeseos} />
+                        </details>
                       )}
                     </div>
                     <div className="fila acciones-participante">

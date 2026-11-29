@@ -29,6 +29,14 @@
         "epoca": { ".validate": "newData.isNumber() && (!data.exists() || newData.val() >= data.val())" },
         "creado": { ".validate": "newData.isNumber()" },
         "actualizado": { ".validate": "newData.isNumber()" },
+        "ideas": {
+          "$k": {
+            ".validate": "$k.matches(/^e[0-7]$/) && newData.hasChildren(['url'])",
+            "url": { ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val().beginsWith('https://') || newData.val().beginsWith('http://')) && !newData.val().contains(' ')" },
+            "nota": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80" },
+            "$otro": { ".validate": false }
+          }
+        },
         "$otro": { ".validate": false }
       }
     },
@@ -42,6 +50,22 @@
           "nombre": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" },
           "orden": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 30" },
           "$otro": { ".validate": false }
+        }
+      }
+    },
+
+    "deseos": {
+      "$ex": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('intercambios').child($ex).child('owner').val() === auth.uid && !newData.exists()",
+        "$pid": {
+          ".write": "auth != null && ((root.child('participantes').child($ex).child($pid).exists() && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists()) || (!newData.exists() && root.child('intercambios').child($ex).child('owner').val() === auth.uid))",
+          "$k": {
+            ".validate": "$k.matches(/^e[0-7]$/) && newData.hasChildren(['url'])",
+            "url": { ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val().beginsWith('https://') || newData.val().beginsWith('http://')) && !newData.val().contains(' ')" },
+            "nota": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80" },
+            "$otro": { ".validate": false }
+          }
         }
       }
     },

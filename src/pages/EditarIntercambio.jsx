@@ -10,6 +10,7 @@ import { useAuth, useToast } from '../hooks/useAuth.js';
 import { actualizarIntercambio, leer } from '../services/intercambios.js';
 import { ordenarParticipantes } from '../services/protocolo.js';
 import { mensajeError } from '../utils/errores.js';
+import { aListaEnlaces } from '../utils/enlaces.js';
 
 export default function EditarIntercambio() {
   const { id } = useParams();
@@ -34,6 +35,7 @@ export default function EditarIntercambio() {
         fecha: i.fecha,
         presupuestoMin: i.presupuestoMin ?? '',
         presupuestoMax: i.presupuestoMax ?? '',
+        ideas: aListaEnlaces(i.ideas),
         participantes: ordenarParticipantes(parts).map((p) => ({ clave: nuevaClaveLocal(), pid: p.pid, nombre: p.nombre })),
       });
     });

@@ -1,12 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   Gift, Lock, ShieldAlert, Hourglass, CheckCircle2, Loader2, CalendarDays, Wallet, Sparkles, RefreshCw, EyeOff, Shuffle,
+  Heart, Lightbulb, Save,
 } from 'lucide-react';
 import LayoutParticipante from '../layouts/LayoutParticipante.jsx';
 import CargandoPagina from '../components/Cargando.jsx';
 import GuardarEnlace from '../components/GuardarEnlace.jsx';
+import { EditorEnlaces, ListaEnlaces } from '../components/Enlaces.jsx';
+import { Spinner } from '../components/Cargando.jsx';
 import { useCeremonia } from '../hooks/useCeremonia.js';
+import { useTiempoReal } from '../hooks/useTiempoReal.js';
+import { guardarDeseos } from '../services/participacion.js';
+import { aListaEnlaces } from '../utils/enlaces.js';
 import { useToast } from '../hooks/useAuth.js';
 import { formatearFecha, textoPresupuesto } from '../utils/formato.js';
 import { mensajeError } from '../utils/errores.js';
@@ -25,7 +31,78 @@ function PasoCeremonia({ titulo, hecho, activo, detalle }) {
   );
 }
 
-function Revelacion({ descubrir, intercambio, nombrePropio }) {
+/** Lista de deseos propia: se puede editar en cualquier momento. */
+function MiListaDeseos({ id, pid, guardada }) {
+  const toast = useToast();
+  const clave = JSON.stringify(guardada);
+  const [lista, setLista] = useState(guardada);
+  const [guardando, setGuardando] = useState(false);
+  const cambiada = JSON.stringify(lista) !== clave;
+
+  // Si cambia en otro dispositivo y aquí no hay cambios sin guardar, se actualiza.
+  const claveAnterior = useRef(clave);
+  useEffect(() => {
+    const previa = claveAnterior.current;
+    claveAnterior.current = clave;
+    setLista((actual) => (JSON.stringify(actual) === previa ? JSON.parse(clave) : actual));
+  }, [clave]);
+
+  const guardar = async () => {
+    setGuardando(true);
+    try {
+      await guardarDeseos(id, pid, lista);
+      toast.exito(lista.length ? 'Lista de deseos guardada' : 'Lista de deseos vacía');
+    } catch (e) {
+      toast.error(mensajeError(e, 'No se pudo guardar tu lista de deseos.'));
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <details className="detalles-enlace mis-deseos">
+      <summary>
+        <Heart size={16} /> Mi lista de deseos {guardada.length > 0 && <span className="texto-suave">({guardada.length})</span>}
+      </summary>
+      <p className="texto-suave">
+        Opcional: pega enlaces de productos que te gustaría recibir. Quien te regale los verá al descubrir su resultado.
+        Ojo: cualquier persona del intercambio puede verlos, pero nadie sabe quién te regala.
+      </p>
+      <EditorEnlaces lista={lista} onChange={setLista} deshabilitado={guardando} />
+      {cambiada && (
+        <button type="button" className="btn btn-rojo btn-bloque" onClick={guardar} disabled={guardando}>
+          {guardando ? <Spinner /> : <Save />} Guardar mi lista
+        </button>
+      )}
+    </details>
+  );
+}
+
+function IdeasRegalo({ deseos, ideas }) {
+  if (!deseos.length && !ideas.length) return null;
+  return (
+    <div className="ideas-regalo">
+      {deseos.length > 0 && (
+        <div className="indicaciones-regalo">
+          <span className="etiqueta">
+            <Heart size={14} /> Su lista de deseos
+          </span>
+          <ListaEnlaces enlaces={deseos} />
+        </div>
+      )}
+      {ideas.length > 0 && (
+        <div className="indicaciones-regalo">
+          <span className="etiqueta">
+            <Lightbulb size={14} /> Ideas del organizador
+          </span>
+          <ListaEnlaces enlaces={ideas} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Revelacion({ descubrir, intercambio, nombrePropio, deseos }) {
   const toast = useToast();
   const [fase, setFase] = useState('cerrado'); // cerrado | abriendo | abierto
   const [destino, setDestino] = useState(null);
@@ -34,8 +111,8 @@ function Revelacion({ descubrir, intercambio, nombrePropio }) {
   const abrir = async () => {
     setFase('abriendo');
     try {
-      const [nombre] = await Promise.all([descubrir(), new Promise((r) => setTimeout(r, 1900))]);
-      setDestino(nombre);
+      const [persona] = await Promise.all([descubrir(), new Promise((r) => setTimeout(r, 1900))]);
+      setDestino(persona);
       setFase('abierto');
     } catch (e) {
       setFase('cerrado');
@@ -59,7 +136,7 @@ function Revelacion({ descubrir, intercambio, nombrePropio }) {
         <span className="etiqueta-dorada">
           <Sparkles size={15} /> {nombrePropio}, te toca regalarle a…
         </span>
-        <h2 className="nombre-destino">{destino}</h2>
+        <h2 className="nombre-destino">{destino.nombre}</h2>
         <div className="detalles-regalo">
           <span>
             <CalendarDays /> {formatearFecha(intercambio.fecha)}
@@ -76,6 +153,7 @@ function Revelacion({ descubrir, intercambio, nombrePropio }) {
             <p>{intercambio.descripcion}</p>
           </div>
         )}
+        <IdeasRegalo deseos={aListaEnlaces(deseos?.[destino.pid])} ideas={aListaEnlaces(intercambio.ideas)} />
         <p className="texto-suave">¡Shhh! Es un secreto. Puedes volver a consultarlo cuando quieras con tu enlace.</p>
         <button type="button" className="btn btn-secundario" onClick={ocultar}>
           <EyeOff /> Ocultar
@@ -114,6 +192,9 @@ export default function Resultado() {
   const { hash } = useLocation();
   const token = decodeURIComponent(hash.replace(/^#/, ''));
   const { boveda, errorApertura, cargando, estado, trabajando, errorPaso, descubrir } = useCeremonia(id, token);
+  // Se lee la lista completa (no solo la del destinatario) para no revelar a quién le toca.
+  const deseos = useTiempoReal(boveda ? `deseos/${id}` : null);
+  const misDeseos = useMemo(() => aListaEnlaces(deseos.datos?.[boveda?.pid]), [deseos.datos, boveda?.pid]);
 
   useEffect(() => {
     document.title = 'Tu enlace privado · Intercambios Navideños';
@@ -139,7 +220,7 @@ export default function Resultado() {
     );
   }
 
-  if (cargando || !estado) {
+  if (cargando || !estado || deseos.cargando) {
     return (
       <LayoutParticipante>
         <CargandoPagina texto="Abriendo tu credencial privada…" />
@@ -253,7 +334,11 @@ export default function Resultado() {
           </div>
         )}
 
-        {etapa === 'listo' && <Revelacion descubrir={descubrir} intercambio={intercambio} nombrePropio={yo.nombre} />}
+        {etapa === 'listo' && (
+          <Revelacion descubrir={descubrir} intercambio={intercambio} nombrePropio={yo.nombre} deseos={deseos.datos} />
+        )}
+
+        {etapa !== 'alerta' && <MiListaDeseos id={id} pid={boveda.pid} guardada={misDeseos} />}
 
         {etapa !== 'alerta' && (
           <details className="detalles-enlace" open={etapa === 'inscripcion'}>

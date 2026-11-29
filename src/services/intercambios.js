@@ -15,6 +15,7 @@ import {
 } from 'firebase/database';
 import { db, auth } from '../firebase/config.js';
 import { idAleatorio } from '../utils/aleatorio.js';
+import { aMapaEnlaces } from '../utils/enlaces.js';
 
 /** Nodos que dependen de un intercambio (se borran al eliminar o reiniciar). */
 const nodosCeremonia = (id) => ({
@@ -25,11 +26,12 @@ const nodosCeremonia = (id) => ({
   [`sorteo/${id}`]: null,
 });
 
-function datosIntercambio({ nombre, descripcion, fecha, presupuestoMin, presupuestoMax }) {
+function datosIntercambio({ nombre, descripcion, fecha, presupuestoMin, presupuestoMax, ideas }) {
   const datos = { nombre: nombre.trim(), fecha };
   datos.descripcion = descripcion?.trim() ? descripcion.trim() : null;
   datos.presupuestoMin = typeof presupuestoMin === 'number' ? presupuestoMin : null;
   datos.presupuestoMax = typeof presupuestoMax === 'number' ? presupuestoMax : null;
+  datos.ideas = aMapaEnlaces(ideas);
   return datos;
 }
 
@@ -73,6 +75,7 @@ export async function actualizarIntercambio(id, formulario, { editarParticipante
       limpieza[`registro/${id}/${pid}`] = null;
       limpieza[`secretos/${id}/${pid}`] = null;
       limpieza[`sesiones/${id}/${pid}`] = null;
+      limpieza[`deseos/${id}/${pid}`] = null;
     }
     if (Object.keys(limpieza).length) await update(ref(db), limpieza);
     await set(ref(db, `participantes/${id}`), mapaParticipantes(formulario.participantes));
@@ -82,6 +85,7 @@ export async function actualizarIntercambio(id, formulario, { editarParticipante
 export async function eliminarIntercambio(id) {
   await update(ref(db), {
     ...nodosCeremonia(id),
+    [`deseos/${id}`]: null,
     [`participantes/${id}`]: null,
     [`intercambios/${id}`]: null,
   });
@@ -112,6 +116,7 @@ export async function liberarRegistro(id, pid) {
     [`registro/${id}/${pid}`]: null,
     [`secretos/${id}/${pid}`]: null,
     [`sesiones/${id}/${pid}`]: null,
+    [`deseos/${id}/${pid}`]: null,
   });
 }
 

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { CalendarDays, Wallet, Sparkles, AlertTriangle } from 'lucide-react';
+import { CalendarDays, Wallet, Sparkles, AlertTriangle, Lightbulb } from 'lucide-react';
 import Campo from './Campo.jsx';
 import EditorParticipantes from './EditorParticipantes.jsx';
+import { EditorEnlaces } from './Enlaces.jsx';
 import { Spinner } from './Cargando.jsx';
 import { validarIntercambio, aDatos } from '../utils/validacion.js';
 import { hoyISO } from '../utils/formato.js';
@@ -13,6 +14,7 @@ export const formularioVacio = () => ({
   presupuestoMin: '',
   presupuestoMax: '',
   participantes: [],
+  ideas: [],
 });
 
 export default function FormularioIntercambio({
@@ -42,6 +44,8 @@ export default function FormularioIntercambio({
       if (intentado) setErrores(validarIntercambio(sig));
       return sig;
     });
+
+  const cambiarIdeas = (ideas) => setF((prev) => ({ ...prev, ideas }));
 
   const enviar = (e) => {
     e.preventDefault();
@@ -111,6 +115,19 @@ export default function FormularioIntercambio({
             error={errores.presupuestoMax}
           />
         </div>
+      </section>
+
+      <section className="tarjeta pila">
+        <div>
+          <h2 className="titulo-seccion">
+            <Lightbulb /> Ideas de regalo (opcional)
+          </h2>
+          <p className="texto-suave">
+            Pega enlaces de productos que sirvan de ejemplo. Todos los participantes los verán; además, cada quien puede
+            armar su propia lista de deseos desde su enlace privado.
+          </p>
+        </div>
+        <EditorEnlaces lista={f.ideas} onChange={cambiarIdeas} placeholderNota="Ej. Termo de 500 ml" />
       </section>
 
       <section className="tarjeta pila">
