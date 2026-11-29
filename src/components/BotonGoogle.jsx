@@ -19,17 +19,19 @@ function LogoGoogle() {
   );
 }
 
-export default function BotonGoogle({ texto = 'Continuar con Google', destino = '/panel' }) {
+export default function BotonGoogle({ texto = 'Continuar con Google', destino = '/panel', aceptaTerminos = false, antes }) {
   const navigate = useNavigate();
   const toast = useToast();
   const { setPerfil } = useAuth();
   const [cargando, setCargando] = useState(false);
 
   const entrar = async () => {
+    if (antes && antes() === false) return; // p. ej. falta marcar la casilla de términos
     setCargando(true);
     try {
-      const { usuario, nuevo, nombre } = await iniciarConGoogle();
-      setPerfil({ nombre, email: usuario.email });
+      const { nuevo, perfil } = await iniciarConGoogle({ aceptaTerminos });
+      const nombre = perfil.nombre;
+      setPerfil(perfil);
       toast.exito(nuevo ? `¡Bienvenido, ${nombre}! Tu cuenta está lista.` : `¡Qué gusto verte de nuevo, ${nombre}!`);
       navigate(destino, { replace: true });
     } catch (e) {

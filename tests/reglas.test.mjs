@@ -49,6 +49,23 @@ await prueba('un usuario anónimo no puede crear intercambios', async () => {
   await assertFails(ana.ref(`intercambios/${EX}`).set({ ...intercambio(), owner: 'anonAna' }));
 });
 
+await prueba('términos: sin aceptarlos no se puede crear un intercambio', async () => {
+  await assertSucceeds(owner.ref('usuarios/dueno').set({ nombre: 'Dueño', email: 'd@x.com', creado: 1 }));
+  await assertFails(owner.ref(`intercambios/${EX}`).set(intercambio()));
+});
+
+await prueba('términos: la aceptación lleva versión y la hora del servidor', async () => {
+  const ahora = { '.sv': 'timestamp' };
+  await assertFails(owner.ref('usuarios/dueno/aceptacion').set({ version: '2026-11-29', fecha: 1 })); // fecha inventada
+  await assertFails(owner.ref('usuarios/dueno/aceptacion').set({ version: '2026-11-29' }));
+  await assertFails(owner.ref('usuarios/dueno/aceptacion').set({ version: '2026-11-29', fecha: ahora, ip: 'x' }));
+  await assertFails(intruso.ref('usuarios/dueno/aceptacion').set({ version: '2026-11-29', fecha: ahora }));
+  await assertSucceeds(owner.ref('usuarios/dueno/aceptacion').set({ version: '2026-11-29', fecha: ahora }));
+  // Editar el nombre con update conserva la aceptación.
+  await assertSucceeds(owner.ref('usuarios/dueno').update({ nombre: 'Dueño Editado' }));
+  if (!(await owner.ref('usuarios/dueno/aceptacion/version').get()).exists()) throw new Error('se perdió la aceptación');
+});
+
 await prueba('el dueño crea su intercambio; nadie puede crearlo a nombre de otro', async () => {
   await assertFails(intruso.ref(`intercambios/${EX}`).set(intercambio()));
   await assertSucceeds(owner.ref(`intercambios/${EX}`).set(intercambio()));
@@ -70,7 +87,7 @@ await prueba('otro usuario no puede editar, borrar ni listar el intercambio ajen
 });
 
 await prueba('perfiles: solo el propio usuario lee y escribe', async () => {
-  await assertSucceeds(owner.ref('usuarios/dueno').set({ nombre: 'Dueño', email: 'd@x.com', creado: 1 }));
+  await assertSucceeds(owner.ref('usuarios/dueno').update({ nombre: 'Dueño', email: 'd@x.com' }));
   await assertFails(intruso.ref('usuarios/dueno').get());
   await assertFails(intruso.ref('usuarios/dueno/nombre').set('X'));
 });

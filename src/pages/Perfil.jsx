@@ -44,7 +44,7 @@ export default function Perfil() {
     setGuardando(true);
     try {
       await actualizarNombre(limpio);
-      setPerfil({ nombre: limpio, email: usuario.email });
+      setPerfil((p) => ({ ...p, nombre: limpio, email: usuario.email }));
       setNombre(limpio);
       toast.exito('Tu nombre se actualizó');
     } catch (err) {

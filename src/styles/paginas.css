@@ -2042,3 +2042,37 @@
 .legal code {
   font-size: 0.85em;
 }
+
+/* ---------- Casilla de términos ---------- */
+
+.casilla-terminos {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem;
+  border: 1.5px solid var(--borde);
+  border-radius: var(--radio-sm);
+  background: var(--verde-50);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.casilla-terminos input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.1rem;
+  accent-color: var(--verde-800);
+  cursor: pointer;
+}
+
+.casilla-terminos.con-error {
+  border-color: var(--rojo-500);
+  background: var(--rojo-100);
+}
+
+.layout-auth .casilla-terminos + .error-campo,
+.auth-tarjeta > .campo {
+  margin-bottom: 1rem;
+}

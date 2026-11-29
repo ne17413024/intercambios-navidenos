@@ -56,8 +56,8 @@ async function ceremonia(id, token) {
 
 const acciones = {
   async crearCuenta({ nombre, email, password }) {
-    const u = await registrarUsuario({ nombre, email, password });
-    return u.uid;
+    const { usuario } = await registrarUsuario({ nombre, email, password, aceptaTerminos: true });
+    return usuario.uid;
   },
   async login({ email, password }) {
     const c = await iniciarSesion(email, password);

@@ -3,7 +3,7 @@ import { Gift, ShieldCheck, Users } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
 import Nieve from '../components/Nieve.jsx';
 
-export default function LayoutAuth({ titulo, subtitulo, children }) {
+export default function LayoutAuth({ titulo, subtitulo, avisoLegal = true, children }) {
   return (
     <div className="layout-auth">
       <aside className="auth-lateral">
@@ -35,10 +35,12 @@ export default function LayoutAuth({ titulo, subtitulo, children }) {
           <h1>{titulo}</h1>
           {subtitulo && <p className="texto-suave">{subtitulo}</p>}
           {children}
-          <p className="auth-legal">
-            Al continuar aceptas los <Link to="/terminos">Términos de uso</Link> y el{' '}
-            <Link to="/privacidad">Aviso de privacidad</Link>.
-          </p>
+          {avisoLegal && (
+            <p className="auth-legal">
+              Consulta los <Link to="/terminos">Términos de uso</Link> y el{' '}
+              <Link to="/privacidad">Aviso de privacidad</Link>.
+            </p>
+          )}
         </div>
       </main>
     </div>

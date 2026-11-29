@@ -5,6 +5,7 @@ import LayoutAuth from '../layouts/LayoutAuth.jsx';
 import Campo from '../components/Campo.jsx';
 import BotonGoogle, { Separador } from '../components/BotonGoogle.jsx';
 import { Spinner } from '../components/Cargando.jsx';
+import CasillaTerminos from '../components/CasillaTerminos.jsx';
 import { registrarUsuario } from '../services/auth.js';
 import { useAuth, useToast } from '../hooks/useAuth.js';
 import { mensajeError } from '../utils/errores.js';
@@ -16,6 +17,13 @@ export default function Registro() {
   const toast = useToast();
   const { setPerfil } = useAuth();
   const [f, setF] = useState({ nombre: '', email: '', password: '', confirmar: '' });
+  const [acepta, setAcepta] = useState(false);
+  const [errorTerminos, setErrorTerminos] = useState(null);
+  const faltaAceptar = () => {
+    if (acepta) return false;
+    setErrorTerminos('Para crear tu cuenta debes aceptar los Términos y el Aviso de privacidad.');
+    return true;
+  };
   const [errores, setErrores] = useState({});
   const [enviando, setEnviando] = useState(false);
 
@@ -35,12 +43,13 @@ export default function Registro() {
     e.preventDefault();
     const errs = validar();
     setErrores(errs);
-    if (Object.keys(errs).length) return;
+    const sinAceptar = faltaAceptar();
+    if (Object.keys(errs).length || sinAceptar) return;
     setEnviando(true);
     try {
       const nombre = f.nombre.trim();
-      await registrarUsuario({ nombre, email: f.email, password: f.password });
-      setPerfil({ nombre, email: f.email.trim() });
+      const { perfil } = await registrarUsuario({ nombre, email: f.email, password: f.password, aceptaTerminos: acepta });
+      setPerfil(perfil);
       toast.exito(`¡Bienvenido, ${nombre}! Tu cuenta está lista.`);
       navigate('/panel', { replace: true });
     } catch (err) {
@@ -51,9 +60,17 @@ export default function Registro() {
   };
 
   return (
-    <LayoutAuth titulo="Crea tu cuenta" subtitulo="Organiza intercambios ilimitados en minutos.">
+    <LayoutAuth titulo="Crea tu cuenta" subtitulo="Organiza intercambios ilimitados en minutos." avisoLegal={false}>
+      <CasillaTerminos
+        marcada={acepta}
+        onChange={(v) => {
+          setAcepta(v);
+          setErrorTerminos(null);
+        }}
+        error={errorTerminos}
+      />
       <div className="acceso-social">
-        <BotonGoogle texto="Registrarme con Google" />
+        <BotonGoogle texto="Registrarme con Google" aceptaTerminos={acepta} antes={() => !faltaAceptar()} />
         <Separador texto="o con tu correo" />
       </div>
       <form className="pila" onSubmit={enviar} noValidate>

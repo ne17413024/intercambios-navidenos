@@ -12,28 +12,61 @@ import {
   reauthenticateWithPopup,
   deleteUser,
 } from 'firebase/auth';
-import { ref, set, get, remove, query, orderByChild, equalTo, serverTimestamp } from 'firebase/database';
+import { ref, set, get, update, remove, query, orderByChild, equalTo, serverTimestamp } from 'firebase/database';
 import { auth, db } from '../firebase/config.js';
 import { eliminarIntercambio } from './intercambios.js';
+import { VERSION_TERMINOS } from '../utils/legal.js';
 
-export async function registrarUsuario({ nombre, email, password }) {
+// ---------- Aceptación de Términos y Aviso de privacidad ----------
+// Se guarda en usuarios/{uid}/aceptacion = { version, fecha } con la hora del
+// servidor. Las reglas exigen que exista para poder crear intercambios.
+
+const aceptacionNueva = () => ({ version: VERSION_TERMINOS, fecha: serverTimestamp() });
+const aceptacionLocal = () => ({ version: VERSION_TERMINOS, fecha: Date.now() });
+
+/** true si el perfil aceptó la versión vigente de los términos. */
+export const aceptoTerminos = (perfil) => perfil?.aceptacion?.version === VERSION_TERMINOS;
+
+const nombreDeCuenta = (user) => (user.displayName || user.email?.split('@')[0] || 'Organizador').trim().slice(0, 60);
+
+/** Registra que el usuario actual acepta la versión vigente. Devuelve el perfil. */
+export async function aceptarTerminos() {
+  const user = auth.currentUser;
+  let actual = null;
+  try {
+    actual = await obtenerPerfil(user.uid);
+  } catch {
+    /* se crea abajo */
+  }
+  const cambios = { aceptacion: aceptacionNueva() };
+  if (!actual) Object.assign(cambios, { nombre: nombreDeCuenta(user), email: user.email || '', creado: serverTimestamp() });
+  await update(ref(db, `usuarios/${user.uid}`), cambios);
+  return { ...(actual || { nombre: cambios.nombre, email: cambios.email }), aceptacion: aceptacionLocal() };
+}
+
+/** Crea la cuenta con correo. Exige aceptar los términos. Devuelve { usuario, perfil }. */
+export async function registrarUsuario({ nombre, email, password, aceptaTerminos }) {
+  if (!aceptaTerminos) throw new Error('Debes aceptar los Términos de uso y el Aviso de privacidad.');
   const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
   await updateProfile(cred.user, { displayName: nombre });
-  // La cuenta ya existe en este punto: si guardar el perfil falla (p. ej. reglas
-  // aún no publicadas) no se interrumpe el registro; el nombre ya está en displayName.
+  const perfil = { nombre, email: email.trim() };
+  // La cuenta ya existe en este punto: si guardar el perfil falla no se
+  // interrumpe el registro; se le volverá a pedir aceptar al entrar al panel.
   try {
-    await set(ref(db, `usuarios/${cred.user.uid}`), { nombre, email: email.trim(), creado: serverTimestamp() });
+    await set(ref(db, `usuarios/${cred.user.uid}`), { ...perfil, creado: serverTimestamp(), aceptacion: aceptacionNueva() });
+    perfil.aceptacion = aceptacionLocal();
   } catch {
-    /* perfil opcional */
+    /* se reintenta desde la pantalla de aceptación */
   }
-  return cred.user;
+  return { usuario: cred.user, perfil };
 }
 
 /**
  * Inicio de sesión / registro con Google. La primera vez crea el perfil con el
- * nombre de la cuenta de Google. Devuelve { usuario, nuevo, nombre }.
+ * nombre de la cuenta de Google. Con aceptaTerminos (casilla marcada en el
+ * registro) guarda también la aceptación. Devuelve { usuario, nuevo, perfil }.
  */
-export async function iniciarConGoogle() {
+export async function iniciarConGoogle({ aceptaTerminos = false } = {}) {
   const proveedor = new GoogleAuthProvider();
   proveedor.setCustomParameters({ prompt: 'select_account' });
   const cred = await signInWithPopup(auth, proveedor);
@@ -44,14 +77,30 @@ export async function iniciarConGoogle() {
   } catch {
     /* sin perfil legible: se intenta crear */
   }
-  if (perfil) return { usuario: user, nuevo: false, nombre: perfil.nombre };
-  const nombre = (user.displayName || user.email?.split('@')[0] || 'Organizador').trim().slice(0, 60);
+  if (perfil) {
+    if (aceptaTerminos && !aceptoTerminos(perfil)) {
+      try {
+        await update(ref(db, `usuarios/${user.uid}`), { aceptacion: aceptacionNueva() });
+        perfil = { ...perfil, aceptacion: aceptacionLocal() };
+      } catch {
+        /* se pedirá de nuevo al entrar */
+      }
+    }
+    return { usuario: user, nuevo: false, perfil };
+  }
+  const nuevo = { nombre: nombreDeCuenta(user), email: user.email || '' };
   try {
-    await set(ref(db, `usuarios/${user.uid}`), { nombre, email: user.email || '', creado: serverTimestamp() });
+    // update (no set) para no borrar una aceptación previa si la lectura falló.
+    await update(ref(db, `usuarios/${user.uid}`), {
+      ...nuevo,
+      creado: serverTimestamp(),
+      ...(aceptaTerminos ? { aceptacion: aceptacionNueva() } : {}),
+    });
+    if (aceptaTerminos) nuevo.aceptacion = aceptacionLocal();
   } catch {
     /* perfil opcional: el nombre también está en displayName */
   }
-  return { usuario: user, nuevo: true, nombre };
+  return { usuario: user, nuevo: true, perfil: nuevo };
 }
 
 /** Indica si la cuenta tiene contraseña propia (no solo Google). */
@@ -107,7 +156,8 @@ export async function eliminarCuenta({ password } = {}) {
 export async function actualizarNombre(nombre) {
   const user = auth.currentUser;
   await updateProfile(user, { displayName: nombre });
-  await set(ref(db, `usuarios/${user.uid}`), { nombre, email: user.email || '', creado: serverTimestamp() });
+  // update para conservar la fecha de creación y la aceptación de los términos.
+  await update(ref(db, `usuarios/${user.uid}`), { nombre, email: user.email || '' });
 }
 
 export const iniciarSesion =(email, password) => signInWithEmailAndPassword(auth, email.trim(), password);

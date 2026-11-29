@@ -8,6 +8,12 @@
         "nombre": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60" },
         "email": { ".validate": "newData.isString() && newData.val().length <= 200" },
         "creado": { ".validate": "newData.isNumber()" },
+        "aceptacion": {
+          ".validate": "newData.hasChildren(['version', 'fecha'])",
+          "version": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20" },
+          "fecha": { ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())" },
+          "$otro": { ".validate": false }
+        },
         "$otro": { ".validate": false }
       }
     },
@@ -17,7 +23,7 @@
       ".indexOn": ["owner"],
       "$ex": {
         ".read": "auth != null",
-        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && ((!data.exists() && newData.child('owner').val() === auth.uid) || (data.child('owner').val() === auth.uid && (!newData.exists() || newData.child('owner').val() === auth.uid)))",
+        ".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && ((!data.exists() && newData.child('owner').val() === auth.uid && root.child('usuarios').child(auth.uid).child('aceptacion').exists()) || (data.child('owner').val() === auth.uid && (!newData.exists() || newData.child('owner').val() === auth.uid)))",
         ".validate": "$ex.matches(/^[A-Za-z0-9]{16,32}$/) && newData.hasChildren(['owner', 'nombre', 'fecha', 'estado', 'epoca', 'creado'])",
         "owner": { ".validate": "newData.isString()" },
         "nombre": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80" },

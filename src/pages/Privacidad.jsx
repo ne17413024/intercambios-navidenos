@@ -38,6 +38,9 @@ export default function Privacidad() {
           cuenta y, en su caso, foto de perfil. Solo guardamos tu nombre y correo en tu perfil.
         </li>
         <li>
+          La <strong>fecha y versión</strong> en que aceptaste estos términos y este aviso.
+        </li>
+        <li>
           Los datos de tus intercambios: nombre, descripción, fecha, presupuesto, ideas de regalo y los{' '}
           <strong>nombres de los participantes</strong> que tú escribes.
         </li>

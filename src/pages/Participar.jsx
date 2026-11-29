@@ -223,6 +223,10 @@ export default function Participar() {
                   {registrando ? <Spinner /> : <ShieldCheck />}
                   {registrando ? 'Generando tus llaves secretas…' : `Sí, soy ${persona.nombre}`}
                 </button>
+                <p className="auth-legal">
+                  Al registrarte aceptas los <Link to="/terminos">Términos de uso</Link> y el{' '}
+                  <Link to="/privacidad">Aviso de privacidad</Link>.
+                </p>
               </div>
             )}
           </>
