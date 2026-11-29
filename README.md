@@ -9,6 +9,9 @@ verdad**: ni siquiera quien organiza puede saber quién le regala a quién.
 
 > El diseño criptográfico, sus garantías y sus límites se explican en
 > **[SEGURIDAD.md](SEGURIDAD.md)**. Léelo antes de usar la app con tu familia.
+>
+> Los ajustes de consola para producción (API key, App Check, etc.) están en
+> **[PRODUCCION.md](PRODUCCION.md)**.
 
 ## ¿Cómo funciona para los usuarios?
 
