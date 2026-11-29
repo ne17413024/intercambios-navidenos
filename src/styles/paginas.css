@@ -2076,3 +2076,7 @@
 .auth-tarjeta > .campo {
   margin-bottom: 1rem;
 }
+
+.nota-google {
+  margin: 0.5rem 0 0;
+}

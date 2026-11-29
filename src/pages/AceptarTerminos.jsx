@@ -3,7 +3,7 @@ import { LogOut } from 'lucide-react';
 import LayoutAuth from '../layouts/LayoutAuth.jsx';
 import CasillaTerminos from '../components/CasillaTerminos.jsx';
 import { Spinner } from '../components/Cargando.jsx';
-import { aceptarTerminos, cerrarSesion } from '../services/auth.js';
+import { aceptarTerminos, rechazarTerminos } from '../services/auth.js';
 import { useAuth, useToast } from '../hooks/useAuth.js';
 import { mensajeError } from '../utils/errores.js';
 
@@ -19,6 +19,16 @@ export default function AceptarTerminos() {
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
   const renovacion = Boolean(perfil?.aceptacion);
+
+  const rechazar = async () => {
+    setEnviando(true);
+    try {
+      const r = await rechazarTerminos();
+      toast.info(r === 'eliminada' ? 'No se creó tu cuenta ni se guardaron tus datos.' : 'Cerraste sesión.');
+    } catch {
+      setEnviando(false);
+    }
+  };
 
   const aceptar = async () => {
     if (!marcada) {
@@ -56,7 +66,7 @@ export default function AceptarTerminos() {
         <button type="button" className="btn btn-rojo btn-grande btn-bloque" onClick={aceptar} disabled={enviando}>
           {enviando && <Spinner />} Aceptar y continuar
         </button>
-        <button type="button" className="btn btn-fantasma btn-bloque" onClick={() => cerrarSesion()} disabled={enviando}>
+        <button type="button" className="btn btn-fantasma btn-bloque" onClick={rechazar} disabled={enviando}>
           <LogOut /> No acepto, cerrar sesión
         </button>
       </div>

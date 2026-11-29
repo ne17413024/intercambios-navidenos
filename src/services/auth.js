@@ -29,6 +29,32 @@ export const aceptoTerminos = (perfil) => perfil?.aceptacion?.version === VERSIO
 
 const nombreDeCuenta = (user) => (user.displayName || user.email?.split('@')[0] || 'Organizador').trim().slice(0, 60);
 
+/**
+ * El usuario no acepta. Si su cuenta es nueva (sin perfil guardado), se elimina
+ * de Firebase Authentication para no conservar ningún dato; si ya existía,
+ * solo se cierra la sesión. Devuelve 'eliminada' o 'cerrada'.
+ */
+export async function rechazarTerminos() {
+  const user = auth.currentUser;
+  if (!user) return 'cerrada';
+  let perfil = null;
+  try {
+    perfil = await obtenerPerfil(user.uid);
+  } catch {
+    perfil = undefined; // no se sabe: por seguridad no se borra nada
+  }
+  if (perfil === null) {
+    try {
+      await deleteUser(user);
+      return 'eliminada';
+    } catch {
+      /* p. ej. pide un inicio de sesión reciente: solo se cierra la sesión */
+    }
+  }
+  await signOut(auth);
+  return 'cerrada';
+}
+
 /** Registra que el usuario actual acepta la versión vigente. Devuelve el perfil. */
 export async function aceptarTerminos() {
   const user = auth.currentUser;
@@ -62,9 +88,11 @@ export async function registrarUsuario({ nombre, email, password, aceptaTerminos
 }
 
 /**
- * Inicio de sesión / registro con Google. La primera vez crea el perfil con el
- * nombre de la cuenta de Google. Con aceptaTerminos (casilla marcada en el
- * registro) guarda también la aceptación. Devuelve { usuario, nuevo, perfil }.
+ * Inicio de sesión / registro con Google. Devuelve { usuario, nuevo, perfil }.
+ * Si la cuenta es nueva, el perfil (nombre y correo) SOLO se guarda cuando ya
+ * aceptó los términos (aceptaTerminos = casilla marcada en el registro). Si
+ * entró desde "Iniciar sesión" sin cuenta, no se guarda nada: la pantalla de
+ * aceptación lo crea al aceptar, o elimina la cuenta si no acepta.
  */
 export async function iniciarConGoogle({ aceptaTerminos = false } = {}) {
   const proveedor = new GoogleAuthProvider();
@@ -89,14 +117,15 @@ export async function iniciarConGoogle({ aceptaTerminos = false } = {}) {
     return { usuario: user, nuevo: false, perfil };
   }
   const nuevo = { nombre: nombreDeCuenta(user), email: user.email || '' };
+  if (!aceptaTerminos) return { usuario: user, nuevo: true, perfil: nuevo };
   try {
     // update (no set) para no borrar una aceptación previa si la lectura falló.
     await update(ref(db, `usuarios/${user.uid}`), {
       ...nuevo,
       creado: serverTimestamp(),
-      ...(aceptaTerminos ? { aceptacion: aceptacionNueva() } : {}),
+      aceptacion: aceptacionNueva(),
     });
-    if (aceptaTerminos) nuevo.aceptacion = aceptacionLocal();
+    nuevo.aceptacion = aceptacionLocal();
   } catch {
     /* perfil opcional: el nombre también está en displayName */
   }

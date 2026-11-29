@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Spinner } from './Cargando.jsx';
-import { iniciarConGoogle } from '../services/auth.js';
+import { aceptoTerminos, iniciarConGoogle } from '../services/auth.js';
 import { useAuth, useToast } from '../hooks/useAuth.js';
 import { mensajeError } from '../utils/errores.js';
 
@@ -32,7 +32,10 @@ export default function BotonGoogle({ texto = 'Continuar con Google', destino = 
       const { nuevo, perfil } = await iniciarConGoogle({ aceptaTerminos });
       const nombre = perfil.nombre;
       setPerfil(perfil);
-      toast.exito(nuevo ? `¡Bienvenido, ${nombre}! Tu cuenta está lista.` : `¡Qué gusto verte de nuevo, ${nombre}!`);
+      // Sin aceptación, la pantalla "Antes de continuar" se encarga; no se da la bienvenida aún.
+      if (aceptoTerminos(perfil)) {
+        toast.exito(nuevo ? `¡Bienvenido, ${nombre}! Tu cuenta está lista.` : `¡Qué gusto verte de nuevo, ${nombre}!`);
+      }
       navigate(destino, { replace: true });
     } catch (e) {
       if (!CANCELACIONES.includes(e?.code)) toast.error(mensajeError(e, 'No se pudo iniciar sesión con Google.'));

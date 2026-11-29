@@ -43,6 +43,9 @@ export default function IniciarSesion() {
     <LayoutAuth titulo="Inicia sesión" subtitulo="Administra tus intercambios navideños.">
       <div className="acceso-social">
         <BotonGoogle destino={destinoSeguro} />
+        <p className="auth-legal nota-google">
+          ¿Aún no tienes cuenta? Antes de crearla te pediremos aceptar los términos y el aviso de privacidad.
+        </p>
         <Separador texto="o con tu correo" />
       </div>
       <form className="pila" onSubmit={enviar} noValidate>
