@@ -64,9 +64,13 @@ regla abierta (`".read": true` o `".write": true`).
 
 ```bash
 npx firebase login
-# Cambia "TU-PROYECTO-FIREBASE" en .firebaserc por el ID de tu proyecto
+cp .firebaserc.example .firebaserc
+# Edita .firebaserc y cambia "TU-PROYECTO-FIREBASE" por el ID de tu proyecto
 npx firebase deploy --only database
 ```
+
+`.firebaserc` está en `.gitignore`: cada quien usa su propio proyecto de
+Firebase y nunca se sube al repositorio.
 
 ### Estructura de datos y permisos
 
@@ -83,8 +87,12 @@ npx firebase deploy --only database
 
 ## 7. Variables de entorno
 
-Crea un archivo `.env` en la raíz con los valores de tu app web (son públicos;
+Copia la plantilla y llénala con los valores de tu app web (son públicos;
 la protección está en las reglas y el cifrado):
+
+```bash
+cp .env.example .env
+```
 
 ```ini
 VITE_FIREBASE_API_KEY=
@@ -98,8 +106,8 @@ VITE_FIREBASE_APP_ID=
 VITE_USAR_EMULADORES=false
 ```
 
-`.env` está en `.gitignore`. Puedes guardar esta misma plantilla como
-`.env.example` (vacía) para el repositorio.
+`.env` está en `.gitignore` y nunca se sube al repositorio; solo se sube la
+plantilla vacía `.env.example`.
 
 ## 8. Ejecutar localmente
 

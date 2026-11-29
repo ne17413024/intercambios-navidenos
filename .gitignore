@@ -26,7 +26,8 @@ credentials*.json
 secrets*.json
 .npmrc
 
-# Firebase / Netlify (cachés y estado local)
+# Firebase / Netlify (proyecto propio, cachés y estado local)
+.firebaserc
 .firebase/
 .netlify/
 *-debug.log
