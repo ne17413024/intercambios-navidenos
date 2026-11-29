@@ -147,7 +147,8 @@ npx firebase deploy          # publica reglas + hosting
 ```
 
 `firebase.json` ya incluye la reescritura para React Router y cabeceras como
-`Referrer-Policy: no-referrer`. El dominio `*.web.app` queda autorizado en
+`Referrer-Policy: strict-origin` (solo se envía el dominio, nunca la ruta; así
+funciona la restricción de la API key por sitio web). El dominio `*.web.app` queda autorizado en
 Authentication automáticamente. Si usas un dominio propio, agrégalo en
 **Authentication → Configuración → Dominios autorizados**.
 
