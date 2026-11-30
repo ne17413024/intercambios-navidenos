@@ -66,6 +66,7 @@ export default function DetalleIntercambio() {
   // Un sorteo iniciado con la versión anterior no tiene resultados cifrados.
   const sorteoAnterior = !enPreparacion && !resultados.datos;
   const presupuesto = textoPresupuesto(datos.presupuestoMin, datos.presupuestoMax);
+  const dias = diasRestantes(datos.fecha);
   const general = enlaceGeneral(id);
 
   const mensajeInvitacion = (p) =>
@@ -99,8 +100,12 @@ export default function DetalleIntercambio() {
           <h1>{datos.nombre}</h1>
           <ul className="datos-intercambio en-linea">
             <li>
-              <CalendarDays /> {formatearFecha(datos.fecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-              {diasRestantes(datos.fecha) > 0 && <span className="texto-suave"> · faltan {diasRestantes(datos.fecha)} días</span>}
+              <CalendarDays />
+              <span>
+                {formatearFecha(datos.fecha, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                {dias > 0 && <span className="sin-salto"> · faltan {dias} día{dias === 1 ? '' : 's'}</span>}
+                {dias === 0 && <span className="sin-salto"> · ¡es hoy!</span>}
+              </span>
             </li>
             {presupuesto && (
               <li>

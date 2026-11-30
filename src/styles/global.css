@@ -343,6 +343,42 @@ textarea.entrada {
   position: relative;
 }
 
+/* Campo de fecha: el navegador del celular lo dibuja a su modo (iPhone lo
+   centra y a veces lo hace más ancho que la pantalla; Android agrega su propio
+   ícono junto al nuestro). Se iguala al resto de los campos y todo el campo
+   abre el calendario. */
+input[type='date'].entrada {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.4;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+input[type='date'].entrada::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
+
+input[type='date'].entrada::-webkit-datetime-edit {
+  padding: 0;
+}
+
+input[type='date'].entrada::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
 .entrada-con-icono > svg {
   position: absolute;
   left: 0.9rem;
@@ -352,6 +388,7 @@ textarea.entrada {
   height: 18px;
   color: var(--texto-suave);
   pointer-events: none;
+  z-index: 1;
 }
 
 .entrada-con-icono .entrada {

@@ -755,6 +755,10 @@
   flex-shrink: 0;
 }
 
+.datos-intercambio .sin-salto {
+  white-space: nowrap;
+}
+
 .datos-intercambio.en-linea {
   display: flex;
   flex-wrap: wrap;
