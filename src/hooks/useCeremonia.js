@@ -35,10 +35,11 @@ export function useCeremonia(id, token) {
   const intercambio = useTiempoReal(listo ? `intercambios/${id}` : null);
   const participantes = useTiempoReal(listo ? `participantes/${id}` : null);
   const registro = useTiempoReal(listo ? `registro/${id}` : null);
+  const enCadena = useTiempoReal(listo ? `cadena/${id}/de` : null);
   const marcas = useTiempoReal(listo ? `sorteo/${id}/marcas` : null);
   const alertas = useTiempoReal(listo ? `sorteo/${id}/alertas` : null);
 
-  const cargandoDatos = [intercambio, participantes, registro, marcas, alertas].some((x) => x.cargando);
+  const cargandoDatos = [intercambio, participantes, registro, enCadena, marcas, alertas].some((x) => x.cargando);
 
   const estado = useMemo(() => {
     if (!boveda || cargandoDatos) return null;
@@ -46,11 +47,12 @@ export function useCeremonia(id, token) {
       intercambio: intercambio.datos,
       participantes: participantes.datos,
       registro: registro.datos,
+      enCadena: enCadena.datos,
       marcas: marcas.datos,
       alertas: alertas.datos,
     };
     return { ...base, ...etapaCeremonia(base, boveda.pid) };
-  }, [boveda, cargandoDatos, intercambio.datos, participantes.datos, registro.datos, marcas.datos, alertas.datos]);
+  }, [boveda, cargandoDatos, intercambio.datos, participantes.datos, registro.datos, enCadena.datos, marcas.datos, alertas.datos]);
 
   // Ejecución serializada de pasos: nunca dos a la vez, y se repite si llegan
   // cambios mientras se trabaja.
@@ -84,11 +86,13 @@ export function useCeremonia(id, token) {
   }, [id, boveda]);
 
   useEffect(() => {
-    if (estado && ['entradas', 'mezcla', 'sellado'].includes(estado.etapa)) ejecutar();
-  }, [estado, ejecutar]);
+    if (!estado) return;
+    const sinBarajar = estado.enCadena?.[boveda?.pid] === undefined;
+    if (['cadena', 'partes', 'sellado'].includes(estado.etapa) || (estado.etapa === 'inscripcion' && sinBarajar)) ejecutar();
+  }, [estado, ejecutar, boveda]);
 
   const descubrir = useCallback(async () => {
-    const pid = await descubrirResultado(id, boveda, estado.orden);
+    const pid = await descubrirResultado(id, boveda);
     const persona = estado.orden.find((p) => p.pid === pid);
     if (!persona) throw new Error('Resultado inválido');
     return { pid: persona.pid, nombre: persona.nombre };

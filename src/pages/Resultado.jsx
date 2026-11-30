@@ -232,14 +232,10 @@ export default function Resultado() {
   const yo = orden.find((p) => p.pid === boveda.pid);
   const marcas = estado.marcas || {};
   const mias = marcas[boveda.pid] || {};
-  const esperando =
-    etapa === 'entradas'
-      ? orden.filter((p) => !marcas[p.pid]?.entrada)
-      : etapa === 'mezcla'
-        ? estado.turno ? [estado.turno] : []
-        : etapa === 'sellado'
-          ? orden.filter((p) => !marcas[p.pid]?.dc)
-          : [];
+  const barajado = estado.enCadena?.[boveda.pid] !== undefined;
+  const otrosPendientes = estado.pendientes.filter((p) => p.pid !== boveda.pid);
+  const miPasoListo =
+    etapa === 'cadena' ? barajado : etapa === 'partes' ? mias.parte : etapa === 'sellado' ? mias.dc : false;
 
   if (!intercambio || !yo) {
     return (
@@ -278,8 +274,9 @@ export default function Resultado() {
             <div className="aviso aviso-info">
               <Hourglass />
               <p>
-                Ya estás registrado. El sorteo aún no comienza: cuando el organizador lo inicie, vuelve a abrir este
-                enlace y déjalo abierto unos momentos.
+                {barajado
+                  ? 'Ya estás registrado y tu parte de la mezcla está lista. Cuando el organizador inicie el sorteo, abre este enlace otra vez; no hace falta que coincidas con nadie.'
+                  : 'Ya estás registrado. Preparando tu parte de la mezcla… deja esta página abierta unos segundos.'}
               </p>
             </div>
             <p className="texto-suave centro">
@@ -288,46 +285,43 @@ export default function Resultado() {
           </>
         )}
 
-        {['entradas', 'mezcla', 'sellado'].includes(etapa) && (
+        {['cadena', 'partes', 'sellado'].includes(etapa) && (
           <div className="ceremonia">
             <div className="ceremonia-cabecera">
               <Shuffle className={trabajando ? 'girando-lento' : ''} />
               <div>
                 <h2>Sorteo en curso</h2>
                 <p className="texto-suave">
-                  Mantén esta página abierta. Tu dispositivo completa su parte automáticamente.
+                  {miPasoListo
+                    ? 'Tu parte de este paso ya está lista. Puedes cerrar esta página y volver más tarde: nadie tiene que estar conectado al mismo tiempo.'
+                    : 'Tu dispositivo está haciendo su parte; tarda unos segundos.'}
                 </p>
               </div>
             </div>
             <ol className="pasos-ceremonia">
               <PasoCeremonia
-                titulo="Envío de tu entrada cifrada"
-                hecho={mias.entrada}
-                activo={etapa === 'entradas'}
-                detalle={`${estado.entradas}/${n} listas`}
+                titulo="Mezcla secreta"
+                hecho={estado.barajados === n}
+                activo={etapa === 'cadena'}
+                detalle={`${estado.barajados}/${n} listos`}
               />
               <PasoCeremonia
-                titulo="Mezcla secreta por turnos"
-                hecho={estado.rondas === n}
-                activo={etapa === 'mezcla'}
-                detalle={
-                  etapa === 'mezcla' && estado.turno
-                    ? estado.turno.pid === yo.pid
-                      ? 'Es tu turno: mezclando…'
-                      : `Turno de ${estado.turno.nombre}`
-                    : `${estado.rondas}/${n} mezclas`
-                }
+                titulo="Descifrado conjunto"
+                hecho={mias.parte}
+                activo={etapa === 'partes'}
+                detalle={`${estado.partes}/${n} listos`}
               />
               <PasoCeremonia
                 titulo="Sellado de resultados"
                 hecho={mias.dc}
                 activo={etapa === 'sellado'}
-                detalle={`${estado.sellos}/${n} sellados`}
+                detalle={`${estado.sellos}/${n} listos`}
               />
             </ol>
-            {esperando.length > 0 && !esperando.every((p) => p.pid === yo.pid) && (
+            {otrosPendientes.length > 0 && (
               <p className="esperando-a">
-                Esperando a que abran su enlace: <strong>{esperando.filter((p) => p.pid !== yo.pid).map((p) => p.nombre).join(', ')}</strong>
+                Falta que abran su enlace: <strong>{otrosPendientes.map((p) => p.nombre).join(', ')}</strong>.
+                {miPasoListo && ' Vuelve cuando quieras para ver tu resultado.'}
               </p>
             )}
             {errorPaso && <p className="error-campo">{errorPaso}</p>}

@@ -18,11 +18,14 @@ verdad**: ni siquiera quien organiza puede saber quién le regala a quién.
 1. El organizador crea una cuenta, crea el intercambio y agrega los nombres.
 2. Comparte por WhatsApp la **invitación** de cada persona (o el enlace general).
 3. Cada participante abre su invitación, confirma su nombre y su teléfono genera
-   su **enlace privado** (`/intercambio/ID/resultado#TOKEN`). Debe guardarlo.
+   su **enlace privado** (`/intercambio/ID/resultado#TOKEN`). Debe guardarlo. En
+   ese momento su teléfono también baraja la lista cifrada del sorteo.
 4. Cuando todos están registrados, el organizador pulsa **Iniciar sorteo**.
-5. Cada participante abre su enlace privado y lo deja abierto unos momentos: los
-   teléfonos completan juntos el sorteo cifrado (mejor si todos lo abren a la vez).
-6. Cada quien pulsa **Descubrir a quién le toca** y ve solo su resultado.
+5. Cada participante abre su enlace privado **dos veces**, cuando pueda y en
+   cualquier orden: su teléfono hace su parte en segundos. **No hace falta que
+   coincidan**; la página dice a quién le falta.
+6. Cuando el último termina, cada quien pulsa **Descubrir a quién le toca** y ve
+   solo su resultado.
 
 ---
 
@@ -81,14 +84,15 @@ Firebase y nunca se sube al repositorio.
 |---|---|---|---|
 | `usuarios/{uid}` | Perfil (nombre, correo) | El propio usuario | El propio usuario (no anónimo) |
 | `intercambios/{id}` | Nombre, fecha, presupuesto, estado, época, `owner` | Quien conozca el ID; listado solo con consulta `owner == uid` | Solo el creador |
-| `participantes/{id}/{pid}` | Nombre y turno | Quien conozca el ID | Solo el creador y **solo en preparación** |
+| `participantes/{id}/{pid}` | Nombre y posición en la lista | Quien conozca el ID | Solo el creador y **solo en preparación** |
 | `intercambios/{id}/ideas` | Ideas de regalo del organizador (enlaces http/https, máx. 8, opcional) | Quien conozca el ID | Solo el creador |
 | `deseos/{id}/{pid}` | Lista de deseos del participante (enlaces http/https, máx. 8, opcional) | Quien conozca el ID (se lee completa para no revelar a quién le regalas) | El participante desde su enlace privado, en cualquier etapa; el creador solo puede borrarla |
-| `registro/{id}/{pid}` | Clave pública de mezcla del participante | Quien conozca el ID | El participante (una vez); el creador solo puede borrar |
+| `registro/{id}/{pid}` | Claves públicas del participante (grupo con su prueba, y DC) | Quien conozca el ID | El participante (una vez); el creador solo puede borrar |
 | `secretos/{id}/{pid}` | Credencial de escritura derivada del token | **Nadie** | Al registrarse; el creador solo puede borrar |
 | `sesiones/{id}/{pid}/{uid}` | Vincula un dispositivo al participante | **Nadie** | Solo quien presenta la credencial correcta |
 | `bovedas/{id}/{idSecreto}` | Claves privadas **cifradas** con el token | Solo con el ID exacto (no se puede listar) | Una sola vez |
-| `sorteo/{id}/…` | Entradas, rondas de mezcla, vectores DC (todo cifrado), marcas de progreso, alertas | Quien conozca el ID | Cada paso, solo su autor y una sola vez; el creador solo puede borrarlo todo |
+| `cadena/{id}/…` | Pasos de la cadena de mezcla (listas cifradas) y quién hizo cada uno | Quien conozca el ID | Cada participante agrega su paso una vez; el creador solo puede vaciarla en preparación |
+| `sorteo/{id}/…` | Partes de descifrado, vectores DC (todo cifrado), marcas de progreso, alertas | Quien conozca el ID | Cada paso, solo su autor y una sola vez; el creador solo puede borrarlo todo |
 
 ## 7. Variables de entorno
 

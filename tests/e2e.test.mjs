@@ -83,13 +83,28 @@ await prueba('otro usuario no puede ver los intercambios del organizador en su p
   assert.equal(await otroUsuario.llamar('intentarLeer', 'intercambios'), 'denegado');
 });
 
-await prueba('cada participante genera su enlace privado en su dispositivo (incluida la organizadora)', async () => {
-  tokens[orden[0].pid] = await org.llamar('registrar', { id, pid: orden[0].pid });
-  for (let i = 1; i < orden.length; i++) {
-    tokens[orden[i].pid] = await telefonos[i - 1].llamar('registrar', { id, pid: orden[i].pid });
-  }
+const dispositivoDe = (i) => (i === 0 ? org : telefonos[i - 1]);
+
+await prueba('todos se registran A LA VEZ y cada quien deja su paso en la cadena de mezcla', async () => {
+  // Registros simultáneos: compiten por el mismo lugar de la cadena y se reacomodan solos.
+  const t = await Promise.all(orden.map((p, i) => dispositivoDe(i).llamar('registrar', { id, pid: p.pid })));
+  orden.forEach((p, i) => (tokens[p.pid] = t[i]));
   const registro = await org.llamar('leer', `registro/${id}`);
   assert.equal(Object.keys(registro).length, orden.length);
+  const de = await org.llamar('leer', `cadena/${id}/de`);
+  assert.equal(Object.keys(de || {}).length, orden.length, 'no todos quedaron en la cadena');
+  assert.deepEqual(Object.values(de).sort(), orden.map((_, k) => String(k)).sort());
+});
+
+await prueba('liberar a alguien que ya barajó vacía la cadena; los demás vuelven a barajar con una visita', async () => {
+  const p = orden[2];
+  await org.llamar('liberar', { id, pid: p.pid });
+  assert.equal(await org.llamar('leer', `cadena/${id}`), null);
+  await assert.rejects(telefonos[1].llamar('abrir', { id, token: tokens[p.pid] }), /invalido/);
+  tokens[p.pid] = await telefonos[1].llamar('registrar', { id, pid: p.pid });
+  for (const i of [4, 0, 3, 1]) await dispositivoDe(i).llamar('visita', { id, token: tokens[orden[i].pid] });
+  const de = await org.llamar('leer', `cadena/${id}/de`);
+  assert.equal(Object.keys(de || {}).length, orden.length);
 });
 
 await prueba('un nombre ya registrado no puede reclamarse de nuevo', async () => {
@@ -108,13 +123,19 @@ await prueba('un enlace con token falso o alterado no funciona', async () => {
 });
 
 const resultados = {};
-await prueba('ceremonia distribuida completa: todos descubren su resultado', async () => {
+await prueba('sorteo SIN coincidir: cada quien entra solo, hace su parte y se va (orden distinto cada ronda)', async () => {
   await org.llamar('iniciarSorteo', { id });
-  const promesas = [
-    org.llamar('ceremonia', { id, token: tokens[orden[0].pid] }),
-    ...orden.slice(1).map((p, i) => telefonos[i].llamar('ceremonia', { id, token: tokens[p.pid] })),
-  ];
-  for (const r of await Promise.all(promesas)) resultados[r.yo] = r.destino;
+  const mezclar = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(([, v]) => v);
+  let rondas = 0;
+  while (Object.keys(resultados).length < orden.length) {
+    rondas++;
+    assert.ok(rondas <= 3, 'hicieron falta más de 3 visitas por persona');
+    // Una visita a la vez: nadie más está conectado mientras tanto.
+    for (const i of mezclar(orden.map((_, k) => k))) {
+      const r = await dispositivoDe(i).llamar('visita', { id, token: tokens[orden[i].pid] });
+      if (r.destino) resultados[r.yo] = r.destino;
+    }
+  }
   assert.equal(Object.keys(resultados).length, orden.length);
 });
 
@@ -168,13 +189,15 @@ await prueba('el organizador, leyendo TODO lo que las reglas le permiten, no ve 
     i: await org.llamar('leer', `intercambios/${id}`),
     p: await org.llamar('leer', `participantes/${id}`),
     r: await org.llamar('leer', `registro/${id}`),
+    c: await org.llamar('leer', `cadena/${id}`),
     s: await org.llamar('leer', `sorteo/${id}`),
   });
   const sorteo = await org.llamar('leer', `sorteo/${id}`);
-  // Los pid solo aparecen como claves (autoría de cada paso), nunca dentro de los datos.
+  const cadena = await org.llamar('leer', `cadena/${id}`);
+  // Los pid solo aparecen como claves o autoría de cada paso, nunca dentro de los datos cifrados.
   const valores = JSON.stringify([
-    Object.values(sorteo.entradas),
-    Object.values(sorteo.rondas),
+    Object.values(cadena.pasos).map((p) => p.lista),
+    Object.values(sorteo.partes),
     Object.values(sorteo.dc),
   ]);
   for (const p of orden) assert.ok(!valores.includes(p.pid), 'un pid aparece dentro de datos del sorteo');

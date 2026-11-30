@@ -28,7 +28,7 @@ Estado: ✅ hecho · ⬜ pendiente
 
 Si usas dominio propio, agrégalo aquí.
 
-## ⬜ 2. Restringir la API key (Google Cloud)
+## ✅ 2. Restringir la API key (Google Cloud)
 
 La API key web de Firebase es pública (va dentro del JavaScript del sitio). Restringirla
 evita que otros sitios o scripts la usen con tu proyecto.
@@ -55,7 +55,7 @@ evita que otros sitios o scripts la usen con tu proyecto.
 4. **Restricciones de API → Restringir clave**, marca solo:
    - **Identity Toolkit API** (inicio de sesión, registro, recuperar contraseña)
    - **Token Service API** (mantener la sesión)
-   - *(Cuando se active App Check, agregar **Firebase App Check API**.)*
+   - **Firebase App Check API** (tokens de App Check)
 
    Realtime Database no usa la key; no hace falta marcarla.
 5. **Guardar.** Tarda hasta 5 minutos en aplicarse.
@@ -87,7 +87,7 @@ contraseña").
 - Opcional: cambia el nombre del remitente y la dirección de respuesta
   (`sorteosecreto.web@gmail.com`).
 
-## ⬜ 5. App Check con reCAPTCHA Enterprise (registrado; falta aplicar)
+## ✅ 5. App Check con reCAPTCHA Enterprise (aplicado en Realtime Database y Authentication)
 
 Bloquea peticiones a la base de datos y a Auth que no vengan de tu sitio (bots,
 scripts). **El código ya está** en `src/firebase/config.js`: se activa solo

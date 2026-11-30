@@ -1,23 +1,24 @@
-// Protocolo de sorteo secreto distribuido (sin servidor de confianza).
+// Protocolo de sorteo secreto distribuido, SIN TURNOS (sin servidor de confianza).
 //
 // Resumen (ver SEGURIDAD.md para el análisis completo):
-//  1. Registro: cada participante, en SU navegador, genera un token secreto, un
-//     par de claves de MEZCLA (pública, ligada a su nombre) y un par de claves de
-//     SEUDÓNIMO (secreto). Las claves privadas se guardan en una bóveda cifrada
-//     con una clave derivada del token. El organizador nunca ve el token.
-//  2. Entrada: cada participante envía su clave pública de seudónimo envuelta en
-//     una "cebolla" cifrada en capas con las claves de mezcla de todos.
-//  3. Mezcla: por turnos, cada participante quita su capa a TODAS las entradas y
-//     las baraja. Mientras al menos un participante sea honesto, nadie (ni el
-//     organizador) puede relacionar un seudónimo con una persona.
-//  4. El último mezclador publica la lista final de seudónimos y un desarreglo
-//     aleatorio sigma: el seudónimo en la posición i le regala al de sigma[i].
-//  5. Sellado (DC-net): cada participante cifra su identificador para quien le
-//     regala (con ECDH entre ambos seudónimos) y lo coloca en la ranura de ese
-//     seudónimo dentro de un vector enmascarado con rellenos compartidos por
-//     pares. Al combinar los vectores de todos los rellenos se cancelan, pero
-//     nadie sabe quién escribió cada ranura.
-//  6. Revelación: cada participante combina los vectores, abre SOLO su ranura y
+//  1. Inscripción: cada participante, en SU navegador, genera un token secreto y
+//     tres pares de claves: GRUPO (ElGamal, con prueba de conocimiento), DC
+//     (rellenos de la DC-net) y SEUDÓNIMO (secreto). Las privadas van en una
+//     bóveda cifrada con una clave derivada del token.
+//  2. Cadena de mezcla (en la misma inscripción, en el orden en que llegue la
+//     gente): el participante toma la lista cifrada anterior, le suma su clave
+//     de grupo, mete su seudónimo cifrado, re-aleatoriza todo y lo baraja.
+//     Nadie puede relacionar una posición con una persona mientras al menos otro
+//     participante sea honesto.
+//  3. Partes de descifrado (tras iniciar, en cualquier orden): cada quien
+//     publica su parte x_i·a_k con una prueba de que es correcta. Con las de
+//     todos aparece la lista final de seudónimos. La asignación sigma se deriva
+//     de la propia lista (nadie la elige).
+//  4. Sellado (DC-net, en cualquier orden): cada participante cifra su
+//     identificador para quien le regala (ECDH entre seudónimos) y lo pone en la
+//     ranura de ese seudónimo dentro de un vector enmascarado con rellenos
+//     compartidos por pares.
+//  5. Revelación: cada participante combina los vectores, abre SOLO su ranura y
 //     descifra localmente el identificador de la persona a la que le regala.
 
 import {
@@ -33,20 +34,30 @@ import {
   generarToken,
   cifrarAesGcm,
   descifrarAesGcm,
-  cifrarParaClave,
-  descifrarConClave,
   claveSello,
   rellenoCompartido,
   xorEn,
   igualesBytes,
-  TAM_CLAVE_PUBLICA,
-  SOBRECOSTE_CAPA,
 } from './cripto.js';
-import { barajar } from '../utils/aleatorio.js';
+import {
+  generarClaveGrupo,
+  probarClave,
+  verificarClave,
+  sumarClaves,
+  pasoMezcla,
+  crearParte,
+  verificarParte,
+  descifrarLista,
+  rngDeterminista,
+  resumen,
+  leerLista,
+  TAM_PAR,
+} from './grupo.js';
 import { generarDesarreglo, esDesarregloValido } from '../utils/derangement.js';
 
 const TAM_ID = 32; // identificador de participante con relleno fijo
 export const TAM_RANURA = 12 + TAM_ID + 16; // iv + texto + etiqueta GCM
+export const VERSION_PROTOCOLO = 2;
 
 export class ErrorProtocolo extends Error {
   constructor(codigo, mensaje) {
@@ -55,9 +66,11 @@ export class ErrorProtocolo extends Error {
   }
 }
 
-const contexto = (idIntercambio, epoca) => `${idIntercambio}|${epoca}`;
+export const contexto = (idIntercambio, epoca) => `${idIntercambio}|${epoca}`;
+const contextoClave = (ctx, pid) => `${ctx}|clave|${pid}`;
+const contextoParte = (ctx, pid) => `${ctx}|parte|${pid}`;
 
-/** Orden público y determinista de los participantes (turnos de mezcla). */
+/** Orden público y determinista de los participantes (solo para mostrar). */
 export function ordenarParticipantes(participantes) {
   return Object.entries(participantes || {})
     .map(([pid, p]) => ({ pid, ...p }))
@@ -65,20 +78,24 @@ export function ordenarParticipantes(participantes) {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Registro
+// 1. Inscripción
 // ---------------------------------------------------------------------------
 
 export async function crearCredenciales(idIntercambio, epoca, pid) {
   const token = generarToken();
   const { idBoveda, credencial, claveBoveda } = await derivarDeToken(token, idIntercambio);
-  const mezcla = await generarParECDH();
+  const dc = await generarParECDH();
   const seudo = await generarParECDH();
+  const grupo = generarClaveGrupo();
+  const prueba = probarClave(grupo.secreta, grupo.publica, contextoClave(contexto(idIntercambio, epoca), pid));
   const contenido = {
-    v: 1,
+    v: VERSION_PROTOCOLO,
     pid,
     epoca,
-    mezcla: await exportarPrivada(mezcla.privada),
-    mezclaPub: aBase64Url(mezcla.publicaRaw),
+    dc: await exportarPrivada(dc.privada),
+    dcPub: aBase64Url(dc.publicaRaw),
+    grupo: aBase64Url(grupo.secreta),
+    grupoPub: aBase64Url(grupo.publica),
     seudo: await exportarPrivada(seudo.privada),
     seudoPub: aBase64Url(seudo.publicaRaw),
   };
@@ -88,7 +105,7 @@ export async function crearCredenciales(idIntercambio, epoca, pid) {
     idBoveda,
     credencial,
     bovedaCifrada: aBase64Url(boveda),
-    claveMezclaPublica: contenido.mezclaPub,
+    publico: { clave: contenido.dcPub, grupo: contenido.grupoPub, prueba: aBase64Url(prueba) },
   };
 }
 
@@ -101,79 +118,141 @@ export async function abrirBoveda(token, idIntercambio, bovedaCifrada) {
   } catch {
     throw new ErrorProtocolo('boveda', 'No se pudo abrir tu credencial privada.');
   }
+  if (contenido.v !== VERSION_PROTOCOLO) {
+    throw new ErrorProtocolo('version', 'Este enlace es de una versión anterior. Pide al organizador que reinicie el sorteo.');
+  }
   return {
     pid: contenido.pid,
     epoca: contenido.epoca,
     credencial,
-    mezclaPriv: await importarPrivada(contenido.mezcla),
-    mezclaPub: contenido.mezclaPub,
+    dcPriv: await importarPrivada(contenido.dc),
+    dcPub: contenido.dcPub,
+    grupo: deBase64Url(contenido.grupo),
+    grupoPub: contenido.grupoPub,
     seudoPriv: await importarPrivada(contenido.seudo),
     seudoPub: contenido.seudoPub,
   };
 }
 
-// ---------------------------------------------------------------------------
-// 2. Entrada (cebolla)
-// ---------------------------------------------------------------------------
+/**
+ * Verifica el registro público de todos (formato y prueba de conocimiento de
+ * cada clave de grupo). Devuelve { pid: { dc, grupo } } o lanza.
+ */
+const clavesVerificadas = new Set(); // los registros no cambian: se verifica cada uno una vez
 
-const tamEsperado = (capasRestantes) => TAM_CLAVE_PUBLICA + capasRestantes * SOBRECOSTE_CAPA;
-
-/** clavesMezcla: claves públicas (base64url) en orden de turno. */
-export async function construirEntrada(boveda, idIntercambio, clavesMezcla) {
-  const ctx = contexto(idIntercambio, boveda.epoca);
-  let carga = deBase64Url(boveda.seudoPub);
-  for (let m = clavesMezcla.length - 1; m >= 0; m--) {
-    carga = await cifrarParaClave(deBase64Url(clavesMezcla[m]), carga, `mezcla|${ctx}|${m}`);
-  }
-  return aBase64Url(carga);
-}
-
-// ---------------------------------------------------------------------------
-// 3. Mezcla
-// ---------------------------------------------------------------------------
-
-export function listaInicial(entradas, n) {
-  const lista = Object.values(entradas || {}).sort();
-  if (lista.length !== n) throw new ErrorProtocolo('entradas', 'Faltan entradas de participantes.');
-  return lista;
-}
-
-/** El mezclador `indice` quita su capa, valida y baraja. El último genera sigma. */
-export async function mezclar(boveda, idIntercambio, indice, n, listaEntrada) {
-  const ctx = contexto(idIntercambio, boveda.epoca);
-  if (!Array.isArray(listaEntrada) || listaEntrada.length !== n) {
-    throw new ErrorProtocolo('mezcla', 'La lista recibida no tiene el tamaño correcto.');
-  }
-  if (new Set(listaEntrada).size !== n) throw new ErrorProtocolo('mezcla', 'Se detectaron entradas duplicadas.');
-  const esperadoEntrada = tamEsperado(n - indice);
-  const salida = [];
-  for (const item of listaEntrada) {
-    const bytes = deBase64Url(item);
-    if (bytes.length !== esperadoEntrada) throw new ErrorProtocolo('mezcla', 'Se detectó una entrada alterada.');
-    let interior;
-    try {
-      interior = await descifrarConClave(boveda.mezclaPriv, bytes, `mezcla|${ctx}|${indice}`);
-    } catch {
-      throw new ErrorProtocolo('mezcla', 'Se detectó una entrada alterada.');
+export function validarRegistro(registro, orden, ctx) {
+  const out = {};
+  for (const { pid } of orden) {
+    const r = registro?.[pid];
+    if (!r) continue;
+    const firma = `${contextoClave(ctx, pid)}|${r.clave}|${r.grupo}|${r.prueba}`;
+    let ok = clavesVerificadas.has(firma);
+    if (!ok) {
+      try {
+        ok = typeof r.clave === 'string' && deBase64Url(r.clave).length === 65 &&
+          verificarClave(deBase64Url(r.grupo), deBase64Url(r.prueba), contextoClave(ctx, pid));
+      } catch {
+        ok = false;
+      }
+      if (ok) clavesVerificadas.add(firma);
     }
-    salida.push(aBase64Url(interior));
+    if (!ok) throw new ErrorProtocolo('registro', 'El registro de un participante es inválido: el sorteo fue manipulado.');
+    out[pid] = { dc: r.clave, grupo: r.grupo };
   }
-  if (new Set(salida).size !== n) throw new ErrorProtocolo('mezcla', 'Se detectaron entradas duplicadas.');
-  const lista = barajar(salida);
-  const esUltimo = indice === n - 1;
-  if (esUltimo) {
-    for (const s of lista) await importarPublica(deBase64Url(s)).catch(() => {
-      throw new ErrorProtocolo('mezcla', 'La lista final contiene una clave inválida.');
-    });
-    return { lista, sigma: generarDesarreglo(n) };
-  }
-  return { lista };
+  return out;
 }
 
 // ---------------------------------------------------------------------------
-// 4. Validación de la lista final
+// 2. Cadena de mezcla
 // ---------------------------------------------------------------------------
 
+/**
+ * Valida la forma de la cadena publicada: pasos 0..m-1 contiguos, cada uno de
+ * un participante registrado distinto y con k+1 cifrados.
+ * cadena: { pasos: { k: { pid, lista } }, de: { pid: 'k' } }
+ */
+export function leerCadena(cadena, claves) {
+  const pasosObj = cadena?.pasos || {};
+  const m = Object.keys(pasosObj).length;
+  const pasos = [];
+  const vistos = new Set();
+  for (let k = 0; k < m; k++) {
+    const p = pasosObj[k];
+    if (!p || typeof p.pid !== 'string' || !claves[p.pid] || vistos.has(p.pid) || cadena?.de?.[p.pid] !== String(k)) {
+      throw new ErrorProtocolo('cadena', 'La cadena de mezcla es inválida: el sorteo fue manipulado.');
+    }
+    let lista;
+    try {
+      lista = deBase64Url(p.lista);
+    } catch {
+      lista = null;
+    }
+    if (!lista || lista.length !== (k + 1) * TAM_PAR) {
+      throw new ErrorProtocolo('cadena', 'La cadena de mezcla es inválida: el sorteo fue manipulado.');
+    }
+    vistos.add(p.pid);
+    pasos.push({ pid: p.pid, lista });
+  }
+  return { pasos, m, pids: vistos };
+}
+
+/** Calcula el siguiente paso de la cadena para este participante. */
+export function siguientePaso(boveda, cadenaLeida, claves) {
+  if (cadenaLeida.pids.has(boveda.pid)) return null;
+  if (claves[boveda.pid]?.grupo !== boveda.grupoPub) {
+    throw new ErrorProtocolo('clave', 'Tu clave pública registrada fue alterada.');
+  }
+  const { pasos, m } = cadenaLeida;
+  const publicas = [...pasos.map((p) => deBase64Url(claves[p.pid].grupo)), deBase64Url(boveda.grupoPub)];
+  const Y = sumarClaves(publicas);
+  const previa = m ? pasos[m - 1].lista : new Uint8Array(0);
+  const lista = pasoMezcla(previa, m, boveda.grupo, Y, deBase64Url(boveda.seudoPub));
+  return { k: m, lista: aBase64Url(lista) };
+}
+
+/** La lista final existe cuando todos los participantes están en la cadena. */
+export function listaFinal(cadenaLeida, orden) {
+  const n = orden.length;
+  if (cadenaLeida.m !== n || orden.some((p) => !cadenaLeida.pids.has(p.pid))) return null;
+  return cadenaLeida.pasos[n - 1].lista;
+}
+
+// ---------------------------------------------------------------------------
+// 3. Partes de descifrado y asignación
+// ---------------------------------------------------------------------------
+
+export function crearParteDescifrado(boveda, ctx, final, n) {
+  return aBase64Url(crearParte(final, n, boveda.grupo, deBase64Url(boveda.grupoPub), contextoParte(ctx, boveda.pid)));
+}
+
+/**
+ * Verifica las partes de TODOS, descifra la lista de seudónimos y deriva la
+ * asignación. Devuelve { lista: [seudónimo base64url], sigma }.
+ */
+export function descifrarFinal(ctx, final, orden, partes, claves) {
+  const n = orden.length;
+  leerLista(final, n);
+  const todas = [];
+  for (const { pid } of orden) {
+    if (!partes?.[pid]) throw new ErrorProtocolo('pendiente', 'Aún faltan partes de descifrado.');
+    try {
+      todas.push(verificarParte(final, n, deBase64Url(claves[pid].grupo), deBase64Url(partes[pid]), contextoParte(ctx, pid)));
+    } catch {
+      throw new ErrorProtocolo('parte', 'Una parte de descifrado es inválida: el sorteo fue manipulado.');
+    }
+  }
+  let seudonimos;
+  try {
+    seudonimos = descifrarLista(final, n, todas).map(aBase64Url);
+  } catch {
+    throw new ErrorProtocolo('final', 'La lista final del sorteo es inválida.');
+  }
+  if (new Set(seudonimos).size !== n) throw new ErrorProtocolo('final', 'La lista final contiene seudónimos repetidos.');
+  const sigma = generarDesarreglo(n, rngDeterminista(resumen('sigma', ctx, final)));
+  return { lista: seudonimos, sigma };
+}
+
+/** Verifica la lista final y devuelve la posición propia. */
 export async function validarFinal(boveda, final, n) {
   const { lista, sigma } = final || {};
   if (!Array.isArray(lista) || lista.length !== n || new Set(lista).size !== n) {
@@ -195,7 +274,7 @@ export async function validarFinal(boveda, final, n) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Sellado anónimo (DC-net)
+// 4. Sellado anónimo (DC-net)
 // ---------------------------------------------------------------------------
 
 function rellenarId(pid) {
@@ -213,11 +292,10 @@ function quitarRelleno(bytes) {
 }
 
 /**
- * participantesMezcla: [{ pid, clave }] con las claves públicas de mezcla de
- * TODOS los participantes (incluido el propio).
+ * participantesDC: [{ pid, clave }] con las claves públicas DC de TODOS los
+ * participantes (incluido el propio).
  */
-export async function construirVectorDC(boveda, idIntercambio, final, n, participantesMezcla) {
-  const ctx = contexto(idIntercambio, boveda.epoca);
+export async function construirVectorDC(boveda, ctx, final, n, participantesDC) {
   const posicion = await validarFinal(boveda, final, n);
   const ranuraDestino = final.sigma.indexOf(posicion); // quien me regala
   const clave = await claveSello(boveda.seudoPriv, deBase64Url(final.lista[ranuraDestino]), ctx);
@@ -226,27 +304,26 @@ export async function construirVectorDC(boveda, idIntercambio, final, n, partici
   const vector = new Uint8Array(n * TAM_RANURA);
   vector.set(sello, ranuraDestino * TAM_RANURA);
   let propiaEncontrada = false;
-  for (const { pid, clave: pub } of participantesMezcla) {
+  for (const { pid, clave: pub } of participantesDC) {
     if (pid === boveda.pid) {
-      if (pub !== boveda.mezclaPub) throw new ErrorProtocolo('clave', 'Tu clave pública registrada fue alterada.');
+      if (pub !== boveda.dcPub) throw new ErrorProtocolo('clave', 'Tu clave pública registrada fue alterada.');
       propiaEncontrada = true;
       continue;
     }
-    xorEn(vector, await rellenoCompartido(boveda.mezclaPriv, deBase64Url(pub), ctx, vector.length));
+    xorEn(vector, await rellenoCompartido(boveda.dcPriv, deBase64Url(pub), ctx, vector.length));
   }
-  if (!propiaEncontrada || participantesMezcla.length !== n) {
+  if (!propiaEncontrada || participantesDC.length !== n) {
     throw new ErrorProtocolo('clave', 'El registro de participantes es inconsistente.');
   }
   return aBase64Url(vector);
 }
 
 // ---------------------------------------------------------------------------
-// 6. Revelación
+// 5. Revelación
 // ---------------------------------------------------------------------------
 
 /** Devuelve el pid de la persona a la que le regala el dueño de la bóveda. */
-export async function revelar(boveda, idIntercambio, final, n, vectores) {
-  const ctx = contexto(idIntercambio, boveda.epoca);
+export async function revelar(boveda, ctx, final, n, vectores) {
   const posicion = await validarFinal(boveda, final, n);
   if (!Array.isArray(vectores) || vectores.length !== n) {
     throw new ErrorProtocolo('pendiente', 'Aún faltan participantes por completar el sorteo.');

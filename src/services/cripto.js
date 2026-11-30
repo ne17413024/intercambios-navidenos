@@ -151,26 +151,6 @@ export async function descifrarAesGcm(clave, blob, aad) {
   );
 }
 
-// ---------- ECIES (capa de la cebolla de mezcla) ----------
-
-export const SOBRECOSTE_CAPA = TAM_CLAVE_PUBLICA + TAM_IV + TAM_TAG;
-
-/** Cifra `datos` para el dueño de `publicaRaw` con una clave efímera. */
-export async function cifrarParaClave(publicaRaw, datos, contexto) {
-  const efimera = await generarParECDH();
-  const secreto = await secretoECDH(efimera.privada, publicaRaw);
-  const clave = await hkdfClave(secreto, efimera.publicaRaw, `ecies|${contexto}`, 'AES-GCM', ['encrypt']);
-  return concatenar(efimera.publicaRaw, await cifrarAesGcm(clave, datos, contexto));
-}
-
-export async function descifrarConClave(privada, blob, contexto) {
-  if (blob.length < SOBRECOSTE_CAPA) throw new Error('Capa incompleta');
-  const efimeraRaw = blob.subarray(0, TAM_CLAVE_PUBLICA);
-  const secreto = await secretoECDH(privada, efimeraRaw);
-  const clave = await hkdfClave(secreto, efimeraRaw, `ecies|${contexto}`, 'AES-GCM', ['decrypt']);
-  return descifrarAesGcm(clave, blob.subarray(TAM_CLAVE_PUBLICA), contexto);
-}
-
 // ---------- Sello autenticado entre dos seudónimos ----------
 
 /**

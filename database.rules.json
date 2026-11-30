@@ -82,8 +82,10 @@
         ".write": "auth != null && root.child('intercambios').child($ex).child('owner').val() === auth.uid && !newData.exists()",
         "$pid": {
           ".write": "auth != null && root.child('intercambios').child($ex).child('estado').val() === 'preparacion' && ((!data.exists() && root.child('participantes').child($ex).child($pid).exists() && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists()) || (!newData.exists() && root.child('intercambios').child($ex).child('owner').val() === auth.uid))",
-          ".validate": "newData.hasChildren(['clave', 'fecha'])",
+          ".validate": "newData.hasChildren(['clave', 'grupo', 'prueba', 'fecha'])",
           "clave": { ".validate": "newData.isString() && newData.val().length === 87" },
+          "grupo": { ".validate": "newData.isString() && newData.val().length === 44" },
+          "prueba": { ".validate": "newData.isString() && newData.val().length === 86" },
           "fecha": { ".validate": "newData.isNumber() && newData.val() <= now" },
           "$otro": { ".validate": false }
         }
@@ -124,20 +126,37 @@
       }
     },
 
+    "cadena": {
+      "$ex": {
+        ".read": "auth != null",
+        ".write": "auth != null && root.child('intercambios').child($ex).child('owner').val() === auth.uid && !newData.exists() && (!newData.parent().parent().child('intercambios').child($ex).exists() || newData.parent().parent().child('intercambios').child($ex).child('estado').val() === 'preparacion')",
+        "pasos": {
+          "$k": {
+            ".write": "auth != null && !data.exists() && (root.child('intercambios').child($ex).child('estado').val() === 'preparacion' || root.child('intercambios').child($ex).child('estado').val() === 'sorteo') && root.child('registro').child($ex).child(newData.child('pid').val()).exists() && root.child('sesiones').child($ex).child(newData.child('pid').val()).child(auth.uid).exists() && newData.parent().parent().child('de').child(newData.child('pid').val()).val() === $k",
+            ".validate": "$k.matches(/^([0-9]|[12][0-9])$/) && newData.hasChildren(['pid', 'lista'])",
+            "pid": { ".validate": "newData.isString()" },
+            "lista": { ".validate": "newData.isString() && newData.val().length <= 2640" },
+            "$otro": { ".validate": false }
+          }
+        },
+        "de": {
+          "$pid": {
+            ".write": "auth != null && !data.exists() && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists() && newData.parent().parent().child('pasos').child(newData.val()).child('pid').val() === $pid",
+            ".validate": "newData.isString() && newData.val().matches(/^([0-9]|[12][0-9])$/)"
+          }
+        },
+        "$otro": { ".validate": false }
+      }
+    },
+
     "sorteo": {
       "$ex": {
         ".read": "auth != null",
         ".write": "auth != null && root.child('intercambios').child($ex).child('owner').val() === auth.uid && !newData.exists()",
-        "entradas": {
+        "partes": {
           "$pid": {
-            ".write": "auth != null && !data.exists() && root.child('intercambios').child($ex).child('estado').val() === 'sorteo' && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists()",
-            ".validate": "newData.isString() && newData.val().length < 6000"
-          }
-        },
-        "rondas": {
-          "$pid": {
-            ".write": "auth != null && !data.exists() && root.child('intercambios').child($ex).child('estado').val() === 'sorteo' && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists() && root.child('sorteo').child($ex).child('entradas').child($pid).exists()",
-            ".validate": "newData.isString() && newData.val().length < 250000"
+            ".write": "auth != null && !data.exists() && root.child('intercambios').child($ex).child('estado').val() === 'sorteo' && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists() && root.child('cadena').child($ex).child('de').child($pid).exists()",
+            ".validate": "newData.isString() && newData.val().length <= 1500"
           }
         },
         "dc": {
@@ -150,7 +169,7 @@
           "$pid": {
             "$etapa": {
               ".write": "auth != null && !data.exists() && root.child('intercambios').child($ex).child('estado').val() === 'sorteo' && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists()",
-              ".validate": "($etapa === 'entrada' || $etapa === 'ronda' || $etapa === 'dc') && newData.val() === true"
+              ".validate": "($etapa === 'parte' || $etapa === 'dc') && newData.val() === true"
             }
           }
         },

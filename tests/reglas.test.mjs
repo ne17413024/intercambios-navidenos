@@ -22,6 +22,9 @@ const PC = 'pidCarlaCCCCC3';
 const W_ANA = 'A'.repeat(43);
 const W_BETO = 'B'.repeat(43);
 const CLAVE = 'K'.repeat(87);
+const REG = (fecha) => ({ clave: CLAVE, grupo: 'G'.repeat(44), prueba: 'P'.repeat(86), fecha });
+const LISTA = (k) => 'L'.repeat(88 * (k + 1)); // (k+1) cifrados de 66 bytes en base64url
+const paso = (k, pid) => ({ [`cadena/${EX}/pasos/${k}`]: { pid, lista: LISTA(k) }, [`cadena/${EX}/de/${pid}`]: String(k) });
 const intercambio = (extra = {}) => ({
   owner: 'dueno', nombre: 'Navidad', fecha: '2026-12-24', estado: 'preparacion', epoca: 1, creado: 1, ...extra,
 });
@@ -97,12 +100,13 @@ await prueba('registro del participante: credencial, sesión, bóveda y clave p�
   await assertSucceeds(ana.ref(`secretos/${EX}/${PA}`).set(W_ANA));
   await assertFails(ana.ref(`sesiones/${EX}/${PA}/anonAna`).set(W_BETO)); // credencial incorrecta
   await assertSucceeds(ana.ref(`sesiones/${EX}/${PA}/anonAna`).set(W_ANA));
-  await assertSucceeds(ana.ref(`registro/${EX}/${PA}`).set({ clave: CLAVE, fecha: Date.now() - 1000 }));
+  await assertFails(ana.ref(`registro/${EX}/${PA}`).set({ clave: CLAVE, fecha: Date.now() - 1000 })); // sin clave de grupo
+  await assertSucceeds(ana.ref(`registro/${EX}/${PA}`).set(REG(Date.now() - 1000)));
 });
 
 await prueba('nadie puede reclamar dos veces el mismo participante', async () => {
   await assertFails(beto.ref(`secretos/${EX}/${PA}`).set(W_BETO));
-  await assertFails(beto.ref(`registro/${EX}/${PA}`).set({ clave: CLAVE, fecha: 1 }));
+  await assertFails(beto.ref(`registro/${EX}/${PA}`).set(REG(1)));
   await assertFails(beto.ref(`sesiones/${EX}/${PA}/anonBeto`).set(W_BETO));
 });
 
@@ -133,17 +137,40 @@ await prueba('el participante puede vincular un nuevo dispositivo solo con su cr
 });
 
 await prueba('el organizador no puede escribir el registro de un participante', async () => {
-  await assertFails(owner.ref(`registro/${EX}/${PB}`).set({ clave: CLAVE, fecha: 1 }));
+  await assertFails(owner.ref(`registro/${EX}/${PB}`).set(REG(1)));
   await assertFails(owner.ref(`registro/${EX}/${PA}/clave`).set(CLAVE.replace('K', 'Z')));
 });
 
 // Beto se registra
 await assertSucceeds(beto.ref(`secretos/${EX}/${PB}`).set(W_BETO));
 await assertSucceeds(beto.ref(`sesiones/${EX}/${PB}/anonBeto`).set(W_BETO));
-await assertSucceeds(beto.ref(`registro/${EX}/${PB}`).set({ clave: CLAVE, fecha: 1 }));
+await assertSucceeds(beto.ref(`registro/${EX}/${PB}`).set(REG(1)));
+
+await prueba('cadena de mezcla: cada quien agrega su propio paso, una vez y sin sobrescribir', async () => {
+  await assertFails(owner.ref().update(paso(0, PA))); // el organizador no baraja por nadie
+  await assertFails(beto.ref().update(paso(0, PA))); // no a nombre de otra persona
+  await assertFails(ana.ref().update(paso(0, PC))); // PC no tiene registro
+  await assertFails(ana.ref(`cadena/${EX}/pasos/0`).set({ pid: PA, lista: LISTA(0) })); // sin índice coherente
+  await assertFails(ana.ref().update({ ...paso(0, PA), [`cadena/${EX}/de/${PA}`]: '1' })); // índice distinto
+  await assertSucceeds(ana.ref().update(paso(0, PA)));
+  await assertFails(beto.ref().update(paso(0, PB))); // el lugar 0 ya está tomado
+  await assertFails(anaOtroDispositivo.ref().update(paso(1, PA))); // Ana ya barajó
+  await assertFails(beto.ref().update({ [`cadena/${EX}/pasos/1`]: { pid: PB, lista: 'x'.repeat(2641) }, [`cadena/${EX}/de/${PB}`]: '1' }));
+  await assertSucceeds(beto.ref().update(paso(1, PB)));
+  await assertFails(ana.ref(`cadena/${EX}/pasos/0`).remove());
+  await assertSucceeds(intruso.ref(`cadena/${EX}/de`).get());
+});
+
+await prueba('cadena de mezcla: el organizador solo puede vaciarla completa en preparación', async () => {
+  await assertFails(owner.ref(`cadena/${EX}/pasos/1`).remove());
+  await assertFails(intruso.ref(`cadena/${EX}`).remove());
+  await assertSucceeds(owner.ref(`cadena/${EX}`).remove()); // p. ej. al liberar a alguien ya barajado
+  await assertSucceeds(ana.ref().update(paso(0, PA)));
+  await assertSucceeds(beto.ref().update(paso(1, PB)));
+});
 
 await prueba('no se puede escribir el sorteo antes de iniciarlo', async () => {
-  await assertFails(ana.ref(`sorteo/${EX}/entradas/${PA}`).set('cebolla'));
+  await assertFails(ana.ref(`sorteo/${EX}/partes/${PA}`).set('parte'));
 });
 
 await assertSucceeds(owner.ref(`intercambios/${EX}/estado`).set('sorteo'));
@@ -160,19 +187,23 @@ await prueba('volver a preparación sin reinicio controlado (nueva época) es re
   await assertFails(owner.ref(`intercambios/${EX}/estado`).set('preparacion'));
 });
 
-await prueba('cada participante solo escribe su propia entrada, una sola vez', async () => {
-  await assertFails(owner.ref(`sorteo/${EX}/entradas/${PA}`).set('falsa'));
-  await assertFails(beto.ref(`sorteo/${EX}/entradas/${PA}`).set('falsa'));
-  await assertSucceeds(ana.ref(`sorteo/${EX}/entradas/${PA}`).set('cebolla'));
-  await assertSucceeds(anaOtroDispositivo.ref(`sorteo/${EX}/marcas/${PA}/entrada`).set(true));
-  await assertFails(ana.ref(`sorteo/${EX}/entradas/${PA}`).set('otra'));
-  await assertFails(ana.ref(`sorteo/${EX}/entradas/${PA}`).remove());
+await prueba('tras iniciar, el organizador no puede vaciar la cadena (solo reiniciando)', async () => {
+  await assertFails(owner.ref(`cadena/${EX}`).remove());
 });
 
-await prueba('rondas de mezcla y vectores: autoría verificada y sin sobrescritura', async () => {
-  await assertFails(beto.ref(`sorteo/${EX}/rondas/${PB}`).set('[]')); // sin entrada previa
-  await assertSucceeds(ana.ref(`sorteo/${EX}/rondas/${PA}`).set('{"lista":[]}'));
-  await assertFails(ana.ref(`sorteo/${EX}/rondas/${PA}`).set('{"lista":["x"]}'));
+await prueba('cada participante solo escribe su propia parte de descifrado, una sola vez', async () => {
+  await assertFails(owner.ref(`sorteo/${EX}/partes/${PA}`).set('falsa'));
+  await assertFails(beto.ref(`sorteo/${EX}/partes/${PA}`).set('falsa'));
+  await assertFails(ana.ref(`sorteo/${EX}/partes/${PC}`).set('parte')); // PC no está en la cadena
+  await assertFails(ana.ref(`sorteo/${EX}/partes/${PA}`).set('p'.repeat(1501)));
+  await assertSucceeds(ana.ref(`sorteo/${EX}/partes/${PA}`).set('parte'));
+  await assertSucceeds(anaOtroDispositivo.ref(`sorteo/${EX}/marcas/${PA}/parte`).set(true));
+  await assertFails(ana.ref(`sorteo/${EX}/marcas/${PA}/ronda`).set(true)); // marca desconocida
+  await assertFails(ana.ref(`sorteo/${EX}/partes/${PA}`).set('otra'));
+  await assertFails(ana.ref(`sorteo/${EX}/partes/${PA}`).remove());
+});
+
+await prueba('vectores DC: autoría verificada y sin sobrescritura', async () => {
   await assertFails(owner.ref(`sorteo/${EX}/dc/${PA}`).set('v'));
   await assertSucceeds(ana.ref(`sorteo/${EX}/dc/${PA}`).set('v'));
   await assertFails(ana.ref(`sorteo/${EX}/dc/${PA}`).set('w'));
@@ -180,7 +211,7 @@ await prueba('rondas de mezcla y vectores: autoría verificada y sin sobrescritu
 });
 
 await prueba('el organizador no puede alterar el sorteo, solo eliminarlo completo', async () => {
-  await assertFails(owner.ref(`sorteo/${EX}/rondas/${PA}`).set('{"lista":["x"]}'));
+  await assertFails(owner.ref(`sorteo/${EX}/partes/${PB}`).set('falsa'));
   await assertFails(owner.ref(`sorteo/${EX}/alertas/${PA}`).set('falsa'));
 });
 
@@ -234,6 +265,7 @@ await prueba('reinicio controlado: nueva época e invalidación de credenciales'
       [`secretos/${EX}`]: null,
       [`sesiones/${EX}`]: null,
       [`bovedas/${EX}`]: null,
+      [`cadena/${EX}`]: null,
       [`sorteo/${EX}`]: null,
     }),
   );
@@ -251,6 +283,7 @@ await prueba('otro usuario no puede borrar datos del intercambio; el dueño sí 
       [`secretos/${EX}`]: null,
       [`sesiones/${EX}`]: null,
       [`bovedas/${EX}`]: null,
+      [`cadena/${EX}`]: null,
       [`sorteo/${EX}`]: null,
       [`deseos/${EX}`]: null,
     }),

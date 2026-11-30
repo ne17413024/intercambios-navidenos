@@ -23,6 +23,7 @@ const nodosCeremonia = (id) => ({
   [`secretos/${id}`]: null,
   [`sesiones/${id}`]: null,
   [`bovedas/${id}`]: null,
+  [`cadena/${id}`]: null,
   [`sorteo/${id}`]: null,
 });
 
@@ -71,6 +72,10 @@ export async function actualizarIntercambio(id, formulario, { editarParticipante
   if (editarParticipantes) {
     const limpieza = {};
     // Si se elimina a alguien que ya se había registrado, se libera su registro.
+    // Si ya había barajado, su cifrado está mezclado con los de los demás y no
+    // se puede quitar solo: se vacía la cadena y los demás vuelven a barajar.
+    const enCadena = eliminados.length ? (await leer(`cadena/${id}/de`)) || {} : {};
+    if (eliminados.some((pid) => enCadena[pid] !== undefined)) limpieza[`cadena/${id}`] = null;
     for (const pid of eliminados) {
       limpieza[`registro/${id}/${pid}`] = null;
       limpieza[`secretos/${id}/${pid}`] = null;
@@ -110,9 +115,15 @@ export async function reiniciarSorteo(id, epocaActual) {
   });
 }
 
-/** Libera el registro de un participante (p. ej. si alguien se registró por error). */
+/**
+ * Libera el registro de un participante (p. ej. si alguien se registró por
+ * error). Vacía la cadena de mezcla: su cifrado ya estaba barajado con los de
+ * los demás, que vuelven a barajar solos al abrir su enlace.
+ */
 export async function liberarRegistro(id, pid) {
+  const enCadena = (await leer(`cadena/${id}/de/${pid}`)) !== null;
   await update(ref(db), {
+    ...(enCadena ? { [`cadena/${id}`]: null } : {}),
     [`registro/${id}/${pid}`]: null,
     [`secretos/${id}/${pid}`]: null,
     [`sesiones/${id}/${pid}`]: null,

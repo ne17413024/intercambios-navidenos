@@ -45,6 +45,7 @@ export default function DetalleIntercambio() {
   const intercambio = useTiempoReal(`intercambios/${id}`);
   const participantes = useTiempoReal(`participantes/${id}`);
   const registro = useTiempoReal(`registro/${id}`);
+  const enCadena = useTiempoReal(`cadena/${id}/de`);
   const marcas = useTiempoReal(`sorteo/${id}/marcas`);
   const alertas = useTiempoReal(`sorteo/${id}/alertas`);
   const deseos = useTiempoReal(`deseos/${id}`);
@@ -58,34 +59,28 @@ export default function DetalleIntercambio() {
           intercambio: datos,
           participantes: participantes.datos,
           registro: registro.datos,
+          enCadena: enCadena.datos,
           marcas: marcas.datos,
           alertas: alertas.datos,
         },
         null,
       ),
-    [datos, participantes.datos, registro.datos, marcas.datos, alertas.datos],
+    [datos, participantes.datos, registro.datos, enCadena.datos, marcas.datos, alertas.datos],
   );
 
-  const cargando = [intercambio, participantes, registro, marcas, alertas].some((x) => x.cargando);
+  const cargando = [intercambio, participantes, registro, enCadena, marcas, alertas].some((x) => x.cargando);
   if (cargando) return <CargandoPagina texto="Cargando intercambio…" />;
   if (!datos || datos.owner !== usuario.uid) return <Navigate to="/panel" replace />;
 
-  const { orden, n, registrados, etapa, turno } = estado;
+  const { orden, n, registrados, barajados, etapa, pendientes } = estado;
   const visible = estadoVisible(datos, n, marcas.datos, alertas.datos);
   const enPreparacion = datos.estado === 'preparacion';
   const todosRegistrados = n >= 2 && registrados === n;
+  // Quien se registra baraja en ese momento; si cerró la página antes de
+  // terminar, lo completa al volver a abrir su enlace.
+  const todosListos = todosRegistrados && barajados === n;
   const presupuesto = textoPresupuesto(datos.presupuestoMin, datos.presupuestoMax);
   const general = enlaceGeneral(id);
-  const m = marcas.datos || {};
-
-  const pendientes =
-    etapa === 'entradas'
-      ? orden.filter((p) => !m[p.pid]?.entrada)
-      : etapa === 'mezcla'
-        ? turno ? [turno] : []
-        : etapa === 'sellado'
-          ? orden.filter((p) => !m[p.pid]?.dc)
-          : [];
 
   const mensajeInvitacion = (p) =>
     `🎄 ¡Hola ${p.nombre}! Te invito al intercambio "${datos.nombre}" (${formatearFecha(datos.fecha)}). ` +
@@ -94,7 +89,9 @@ export default function DetalleIntercambio() {
     `🎄 ¡Estás invitado al intercambio "${datos.nombre}" (${formatearFecha(datos.fecha)})! ` +
     `Entra, elige tu nombre y genera tu enlace privado: ${general}`;
   const mensajeRecordatorio = (p) =>
-    `🎁 ${p.nombre}, ¡ya empezó el sorteo de "${datos.nombre}"! Abre tu enlace privado (el que guardaste al registrarte) para completar tu parte.`;
+    `🎁 ${p.nombre}, ¡ya empezó el sorteo de "${datos.nombre}"! Abre tu enlace privado (el que guardaste al registrarte) cuando puedas: tu teléfono hace su parte en segundos y no tienes que coincidir con nadie.`;
+  const mensajeRebarajar = (p) =>
+    `🎄 ${p.nombre}, abre otra vez tu enlace privado del intercambio "${datos.nombre}" (el que guardaste al registrarte) para preparar tu lugar en el sorteo. Solo tarda unos segundos.`;
 
   const accion = async (fn, exito) => {
     try {
@@ -187,7 +184,7 @@ export default function DetalleIntercambio() {
                 <button
                   type="button"
                   className="btn btn-rojo btn-grande"
-                  disabled={!todosRegistrados}
+                  disabled={!todosListos}
                   onClick={() => setDialogo('iniciar')}
                 >
                   <Play /> Iniciar sorteo
@@ -197,18 +194,36 @@ export default function DetalleIntercambio() {
                     <Clock size={14} /> Faltan {n - registrados} persona{n - registrados === 1 ? '' : 's'} por registrarse.
                   </p>
                 )}
+                {todosRegistrados && !todosListos && (
+                  <div className="tarjeta-suave">
+                    <p className="etiqueta" style={{ marginBottom: '0.5rem' }}>
+                      Falta que abran su enlace privado una vez más:
+                    </p>
+                    <ul className="lista-esperando">
+                      {pendientes.map((p) => (
+                        <li key={p.pid}>
+                          <span>{p.nombre}</span>
+                          <BotonWhatsApp mensaje={mensajeRebarajar(p)} etiqueta="Recordar" chico />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </>
             )}
 
-            {['entradas', 'mezcla', 'sellado'].includes(etapa) && (
+            {['cadena', 'partes', 'sellado'].includes(etapa) && (
               <>
                 <p className="texto-suave">
-                  El sorteo se está realizando entre los teléfonos de los participantes. Cada persona solo necesita
-                  abrir su enlace privado; los pasos se completan solos.
+                  El sorteo se está realizando entre los teléfonos de los participantes. Cada persona solo tiene que
+                  abrir su enlace privado cuando pueda (dos veces en total), en cualquier orden y sin coincidir con
+                  nadie.
                 </p>
-                <BarraPaso etiqueta="1. Entradas cifradas" valor={estado.entradas} total={n} activo={etapa === 'entradas'} />
-                <BarraPaso etiqueta="2. Mezcla por turnos" valor={estado.rondas} total={n} activo={etapa === 'mezcla'} />
-                <BarraPaso etiqueta="3. Sellado de resultados" valor={estado.sellos} total={n} activo={etapa === 'sellado'} />
+                {etapa === 'cadena' && (
+                  <BarraPaso etiqueta="Mezcla pendiente" valor={barajados} total={n} activo />
+                )}
+                <BarraPaso etiqueta="1. Descifrado conjunto" valor={estado.partes} total={n} activo={etapa === 'partes'} />
+                <BarraPaso etiqueta="2. Sellado de resultados" valor={estado.sellos} total={n} activo={etapa === 'sellado'} />
                 {pendientes.length > 0 && (
                   <div className="tarjeta-suave">
                     <p className="etiqueta" style={{ marginBottom: '0.5rem' }}>
@@ -376,9 +391,9 @@ export default function DetalleIntercambio() {
         onConfirmar={() => accion(() => iniciarSorteo(id), 'Sorteo iniciado. ¡Avisa a los participantes!')}
         onCancelar={() => setDialogo(null)}
       >
-        La lista de participantes quedará bloqueada. Después, cada persona deberá abrir su enlace privado para que su
-        teléfono complete su parte del sorteo cifrado. Lo ideal es que todos lo abran en el mismo rato (por ejemplo,
-        avisando en el grupo).
+        La lista de participantes quedará bloqueada. Después, cada persona deberá abrir su enlace privado dos veces
+        para que su teléfono complete su parte del sorteo cifrado. No hace falta que coincidan: cada quien entra cuando
+        pueda, en cualquier orden.
       </ConfirmarDialogo>
 
       <ConfirmarDialogo
@@ -401,6 +416,9 @@ export default function DetalleIntercambio() {
         onCancelar={() => setDialogo(null)}
       >
         Su enlace privado actual dejará de funcionar y deberá registrarse de nuevo con su invitación.
+        {dialogo?.liberar && enCadena.datos?.[dialogo.liberar.pid] !== undefined && (
+          <> Como ya había hecho su parte de la mezcla, los demás tendrán que abrir su enlace una vez más antes de iniciar.</>
+        )}
       </ConfirmarDialogo>
     </div>
   );
