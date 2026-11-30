@@ -23,10 +23,8 @@ function TarjetaIntercambio({ intercambio, onEliminar }) {
   const toast = useToast();
   const navigate = useNavigate();
   const participantes = useTiempoReal(`participantes/${intercambio.id}`);
-  const marcas = useTiempoReal(`sorteo/${intercambio.id}/marcas`);
-  const alertas = useTiempoReal(`sorteo/${intercambio.id}/alertas`);
   const n = Object.keys(participantes.datos || {}).length;
-  const estado = estadoVisible(intercambio, n, marcas.datos, alertas.datos);
+  const estado = estadoVisible(intercambio);
   const dias = diasRestantes(intercambio.fecha);
   const presupuesto = textoPresupuesto(intercambio.presupuestoMin, intercambio.presupuestoMax);
 

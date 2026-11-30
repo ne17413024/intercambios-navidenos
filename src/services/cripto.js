@@ -1,5 +1,5 @@
 // Primitivas criptográficas sobre Web Crypto API (sin dependencias externas).
-// Curva P-256 (ECDH), HKDF-SHA-256, AES-256-GCM y AES-256-CTR.
+// Curva P-256 (ECDH), HKDF-SHA-256 y AES-256-GCM.
 
 import { bytesAleatorios } from '../utils/aleatorio.js';
 
@@ -41,17 +41,6 @@ export function concatenar(...partes) {
     o += p.length;
   }
   return out;
-}
-
-export function xorEn(destino, origen) {
-  for (let i = 0; i < destino.length; i++) destino[i] ^= origen[i];
-}
-
-export function igualesBytes(a, b) {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a[i] ^ b[i];
-  return r === 0;
 }
 
 // ---------- Claves ECDH ----------
@@ -151,27 +140,27 @@ export async function descifrarAesGcm(clave, blob, aad) {
   );
 }
 
-// ---------- Sello autenticado entre dos seudónimos ----------
+// ---------- Cifrado para un destinatario (ECIES) ----------
 
 /**
- * Clave simétrica compartida por exactamente dos seudónimos (ECDH estático).
- * Solo quien posea una de las dos claves privadas puede crear o abrir el sello.
+ * Cifra `datos` para quien tenga la clave privada de `publicaRaw`: clave ECDH
+ * efímera (de un solo uso) + HKDF + AES-256-GCM. Quien cifra no conserva nada
+ * que le permita volver a descifrarlo. Formato: publicaEfimera(65) | iv | ct.
  */
-export async function claveSello(privadaPropia, publicaOtra, contexto) {
-  const secreto = await secretoECDH(privadaPropia, publicaOtra);
-  return hkdfClave(secreto, new Uint8Array(0), `sello|${contexto}`, 'AES-GCM', ['encrypt', 'decrypt']);
+export async function cifrarPara(publicaRaw, datos, aad) {
+  const efimera = await generarParECDH();
+  const secreto = await secretoECDH(efimera.privada, publicaRaw);
+  const clave = await hkdfClave(secreto, efimera.publicaRaw, 'cifrado-para', 'AES-GCM', ['encrypt']);
+  return concatenar(efimera.publicaRaw, await cifrarAesGcm(clave, datos, aad));
 }
 
-// ---------- Relleno DC-net ----------
-
-/**
- * Relleno pseudoaleatorio compartido por dos participantes (ECDH de sus claves
- * de mezcla). Es simétrico: ambos obtienen exactamente los mismos bytes.
- */
-export async function rellenoCompartido(privadaPropia, publicaOtra, contexto, longitud) {
-  const secreto = await secretoECDH(privadaPropia, publicaOtra);
-  const clave = await hkdfClave(secreto, new Uint8Array(0), `dcnet|${contexto}`, 'AES-CTR', ['encrypt']);
-  return new Uint8Array(
-    await subtle.encrypt({ name: 'AES-CTR', counter: new Uint8Array(16), length: 64 }, clave, new Uint8Array(longitud)),
-  );
+/** Descifra lo que `cifrarPara` cifró para la clave pública de `privada`. */
+export async function descifrarCon(privada, blob, aad) {
+  if (!(blob instanceof Uint8Array) || blob.length < TAM_CLAVE_PUBLICA + TAM_IV + TAM_TAG) {
+    throw new Error('Datos cifrados incompletos');
+  }
+  const efimera = blob.slice(0, TAM_CLAVE_PUBLICA);
+  const secreto = await secretoECDH(privada, efimera);
+  const clave = await hkdfClave(secreto, efimera, 'cifrado-para', 'AES-GCM', ['decrypt']);
+  return descifrarAesGcm(clave, blob.subarray(TAM_CLAVE_PUBLICA), aad);
 }

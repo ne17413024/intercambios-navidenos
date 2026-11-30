@@ -1,7 +1,7 @@
 # 🎄 Intercambios Navideños
 
-Aplicación web para organizar intercambios de regalos con un **sorteo secreto de
-verdad**: ni siquiera quien organiza puede saber quién le regala a quién.
+Aplicación web para organizar intercambios de regalos: cada quien ve **solo** a
+quién le regala, en cuanto se hace el sorteo, sin esperar a los demás.
 
 - React + Vite (JavaScript), CSS moderno, React Router, Lucide React.
 - Firebase Authentication + Realtime Database + Firebase Hosting.
@@ -18,14 +18,13 @@ verdad**: ni siquiera quien organiza puede saber quién le regala a quién.
 1. El organizador crea una cuenta, crea el intercambio y agrega los nombres.
 2. Comparte por WhatsApp la **invitación** de cada persona (o el enlace general).
 3. Cada participante abre su invitación, confirma su nombre y su teléfono genera
-   su **enlace privado** (`/intercambio/ID/resultado#TOKEN`). Debe guardarlo. En
-   ese momento su teléfono también baraja la lista cifrada del sorteo.
-4. Cuando todos están registrados, el organizador pulsa **Iniciar sorteo**.
-5. Cada participante abre su enlace privado **dos veces**, cuando pueda y en
-   cualquier orden: su teléfono hace su parte en segundos. **No hace falta que
-   coincidan**; la página dice a quién le falta.
-6. Cuando el último termina, cada quien pulsa **Descubrir a quién le toca** y ve
-   solo su resultado.
+   su **enlace privado** (`/intercambio/ID/resultado#TOKEN`) y su llave. Debe
+   guardar el enlace.
+4. Cuando todos están registrados, el organizador pulsa **Iniciar sorteo**: su
+   teléfono hace el sorteo y guarda el resultado de cada persona **cifrado con
+   la llave de esa persona**.
+5. Cada participante abre su enlace privado cuando quiera y ve al instante a
+   quién le regala, aunque los demás no hayan abierto nada.
 
 ---
 
@@ -87,12 +86,11 @@ Firebase y nunca se sube al repositorio.
 | `participantes/{id}/{pid}` | Nombre y posición en la lista | Quien conozca el ID | Solo el creador y **solo en preparación** |
 | `intercambios/{id}/ideas` | Ideas de regalo del organizador (enlaces http/https, máx. 8, opcional) | Quien conozca el ID | Solo el creador |
 | `deseos/{id}/{pid}` | Lista de deseos del participante (enlaces http/https, máx. 8, opcional) | Quien conozca el ID (se lee completa para no revelar a quién le regalas) | El participante desde su enlace privado, en cualquier etapa; el creador solo puede borrarla |
-| `registro/{id}/{pid}` | Claves públicas del participante (grupo con su prueba, y DC) | Quien conozca el ID | El participante (una vez); el creador solo puede borrar |
+| `registro/{id}/{pid}` | Clave pública del participante | Quien conozca el ID | El participante (una vez); el creador solo puede borrar |
 | `secretos/{id}/{pid}` | Credencial de escritura derivada del token | **Nadie** | Al registrarse; el creador solo puede borrar |
 | `sesiones/{id}/{pid}/{uid}` | Vincula un dispositivo al participante | **Nadie** | Solo quien presenta la credencial correcta |
 | `bovedas/{id}/{idSecreto}` | Claves privadas **cifradas** con el token | Solo con el ID exacto (no se puede listar) | Una sola vez |
-| `cadena/{id}/…` | Pasos de la cadena de mezcla (listas cifradas) y quién hizo cada uno | Quien conozca el ID | Cada participante agrega su paso una vez; el creador solo puede vaciarla en preparación |
-| `sorteo/{id}/…` | Partes de descifrado, vectores DC (todo cifrado), marcas de progreso, alertas | Quien conozca el ID | Cada paso, solo su autor y una sola vez; el creador solo puede borrarlo todo |
+| `sorteo/{id}/resultados/{pid}` | Resultado de cada participante, **cifrado con su clave pública** | Quien conozca el ID (cifrado) | Solo el creador, al iniciar el sorteo y una sola vez; después solo puede borrarlo todo (reiniciar) |
 
 ## 7. Variables de entorno
 
@@ -140,7 +138,7 @@ incógnito o navegadores distintos (cada uno tiene su propia sesión).
 ## 9. Pruebas
 
 ```bash
-npm run test:crypto   # algoritmo de desarreglo y protocolo criptográfico completo
+npm run test:crypto   # algoritmo de desarreglo y cifrado de resultados
 npm run test:reglas   # reglas de seguridad contra el emulador de Realtime Database
 npm run test:e2e      # flujo completo con varios "dispositivos" y emuladores Auth + DB
 npm test              # las tres
@@ -166,10 +164,10 @@ src/
   components/   Componentes visuales reutilizables (formularios, diálogos, nieve…)
   context/      Sesión (AuthContext) y notificaciones (ToastContext)
   firebase/     Inicialización de Firebase
-  hooks/        useAuth, useTiempoReal, useCeremonia
+  hooks/        useAuth, useTiempoReal, useEnlacePrivado
   layouts/      Plantillas: app, autenticación, participante
   pages/        Las 10 pantallas
-  services/     auth, intercambios (organizador), participacion, protocolo, cripto
+  services/     auth, intercambios (organizador; hace el sorteo), participacion, protocolo, cripto
   styles/       CSS global y de páginas
   utils/        desarreglo, aleatoriedad, validación, formato, estados, errores
 tests/          Pruebas del protocolo, de las reglas y de extremo a extremo

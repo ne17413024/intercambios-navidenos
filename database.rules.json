@@ -31,7 +31,7 @@
         "fecha": { ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)" },
         "presupuestoMin": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000" },
         "presupuestoMax": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000 && (!newData.parent().child('presupuestoMin').exists() || newData.val() >= newData.parent().child('presupuestoMin').val())" },
-        "estado": { ".validate": "(newData.val() === 'preparacion' || newData.val() === 'sorteo') && (newData.val() === 'sorteo' || data.val() !== 'sorteo' || newData.parent().child('epoca').val() > data.parent().child('epoca').val())" },
+        "estado": { ".validate": "(newData.val() === 'preparacion' || newData.val() === 'sorteo') && (newData.val() === 'sorteo' || data.val() !== 'sorteo' || newData.parent().child('epoca').val() > data.parent().child('epoca').val()) && (newData.val() !== 'sorteo' || data.val() === 'sorteo' || newData.parent().parent().parent().child('sorteo').child($ex).child('resultados').exists())" },
         "epoca": { ".validate": "newData.isNumber() && (!data.exists() || newData.val() >= data.val())" },
         "creado": { ".validate": "newData.isNumber()" },
         "actualizado": { ".validate": "newData.isNumber()" },
@@ -82,10 +82,8 @@
         ".write": "auth != null && root.child('intercambios').child($ex).child('owner').val() === auth.uid && !newData.exists()",
         "$pid": {
           ".write": "auth != null && root.child('intercambios').child($ex).child('estado').val() === 'preparacion' && ((!data.exists() && root.child('participantes').child($ex).child($pid).exists() && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists()) || (!newData.exists() && root.child('intercambios').child($ex).child('owner').val() === auth.uid))",
-          ".validate": "newData.hasChildren(['clave', 'grupo', 'prueba', 'fecha'])",
+          ".validate": "newData.hasChildren(['clave', 'fecha'])",
           "clave": { ".validate": "newData.isString() && newData.val().length === 87" },
-          "grupo": { ".validate": "newData.isString() && newData.val().length === 44" },
-          "prueba": { ".validate": "newData.isString() && newData.val().length === 86" },
           "fecha": { ".validate": "newData.isNumber() && newData.val() <= now" },
           "$otro": { ".validate": false }
         }
@@ -126,57 +124,14 @@
       }
     },
 
-    "cadena": {
-      "$ex": {
-        ".read": "auth != null",
-        ".write": "auth != null && root.child('intercambios').child($ex).child('owner').val() === auth.uid && !newData.exists() && (!newData.parent().parent().child('intercambios').child($ex).exists() || newData.parent().parent().child('intercambios').child($ex).child('estado').val() === 'preparacion')",
-        "pasos": {
-          "$k": {
-            ".write": "auth != null && !data.exists() && (root.child('intercambios').child($ex).child('estado').val() === 'preparacion' || root.child('intercambios').child($ex).child('estado').val() === 'sorteo') && root.child('registro').child($ex).child(newData.child('pid').val()).exists() && root.child('sesiones').child($ex).child(newData.child('pid').val()).child(auth.uid).exists() && newData.parent().parent().child('de').child(newData.child('pid').val()).val() === $k",
-            ".validate": "$k.matches(/^([0-9]|[12][0-9])$/) && newData.hasChildren(['pid', 'lista'])",
-            "pid": { ".validate": "newData.isString()" },
-            "lista": { ".validate": "newData.isString() && newData.val().length <= 2640" },
-            "$otro": { ".validate": false }
-          }
-        },
-        "de": {
-          "$pid": {
-            ".write": "auth != null && !data.exists() && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists() && newData.parent().parent().child('pasos').child(newData.val()).child('pid').val() === $pid",
-            ".validate": "newData.isString() && newData.val().matches(/^([0-9]|[12][0-9])$/)"
-          }
-        },
-        "$otro": { ".validate": false }
-      }
-    },
-
     "sorteo": {
       "$ex": {
         ".read": "auth != null",
         ".write": "auth != null && root.child('intercambios').child($ex).child('owner').val() === auth.uid && !newData.exists()",
-        "partes": {
+        "resultados": {
           "$pid": {
-            ".write": "auth != null && !data.exists() && root.child('intercambios').child($ex).child('estado').val() === 'sorteo' && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists() && root.child('cadena').child($ex).child('de').child($pid).exists()",
-            ".validate": "newData.isString() && newData.val().length <= 1500"
-          }
-        },
-        "dc": {
-          "$pid": {
-            ".write": "auth != null && !data.exists() && root.child('intercambios').child($ex).child('estado').val() === 'sorteo' && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists()",
-            ".validate": "newData.isString() && newData.val().length < 4000"
-          }
-        },
-        "marcas": {
-          "$pid": {
-            "$etapa": {
-              ".write": "auth != null && !data.exists() && root.child('intercambios').child($ex).child('estado').val() === 'sorteo' && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists()",
-              ".validate": "($etapa === 'parte' || $etapa === 'dc') && newData.val() === true"
-            }
-          }
-        },
-        "alertas": {
-          "$pid": {
-            ".write": "auth != null && !data.exists() && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists()",
-            ".validate": "newData.isString() && newData.val().length <= 200"
+            ".write": "auth != null && !data.exists() && root.child('intercambios').child($ex).child('owner').val() === auth.uid && root.child('intercambios').child($ex).child('estado').val() === 'preparacion' && newData.parent().parent().parent().parent().child('intercambios').child($ex).child('estado').val() === 'sorteo' && root.child('participantes').child($ex).child($pid).exists() && root.child('registro').child($ex).child($pid).exists()",
+            ".validate": "newData.isString() && newData.val().length === 167"
           }
         },
         "$otro": { ".validate": false }

@@ -133,8 +133,8 @@ export default function Participar() {
           </div>
           <h1>¡Ya estás dentro, {persona?.nombre}!</h1>
           <p className="texto-suave">
-            Guarda tu enlace privado. Cuando el organizador inicie el sorteo, ábrelo cuando puedas: tu teléfono hace su
-            parte en segundos y no tienes que coincidir con nadie. Ahí también puedes armar tu lista de deseos (opcional).
+            Guarda tu enlace privado. En cuanto el organizador inicie el sorteo, ábrelo y verás a quién le regalas, sin
+            esperar a nadie. Ahí también puedes armar tu lista de deseos (opcional).
           </p>
           <GuardarEnlace id={id} token={token} nombreIntercambio={datos.nombre} />
           <button type="button" className="btn btn-rojo btn-grande btn-bloque" onClick={() => navigate(`/intercambio/${id}/resultado#${token}`)}>

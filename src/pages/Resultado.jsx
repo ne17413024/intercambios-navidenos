@@ -1,35 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import {
-  Gift, Lock, ShieldAlert, Hourglass, CheckCircle2, Loader2, CalendarDays, Wallet, Sparkles, RefreshCw, EyeOff, Shuffle,
-  Heart, Lightbulb, Save,
+  Gift, Lock, ShieldAlert, Hourglass, CalendarDays, Wallet, Sparkles, RefreshCw, EyeOff, Heart, Lightbulb, Save,
 } from 'lucide-react';
 import LayoutParticipante from '../layouts/LayoutParticipante.jsx';
 import CargandoPagina from '../components/Cargando.jsx';
 import GuardarEnlace from '../components/GuardarEnlace.jsx';
 import { EditorEnlaces, ListaEnlaces } from '../components/Enlaces.jsx';
 import { Spinner } from '../components/Cargando.jsx';
-import { useCeremonia } from '../hooks/useCeremonia.js';
+import { useEnlacePrivado } from '../hooks/useEnlacePrivado.js';
 import { useTiempoReal } from '../hooks/useTiempoReal.js';
 import { guardarDeseos } from '../services/participacion.js';
 import { aListaEnlaces } from '../utils/enlaces.js';
 import { useToast } from '../hooks/useAuth.js';
 import { formatearFecha, textoPresupuesto } from '../utils/formato.js';
 import { mensajeError } from '../utils/errores.js';
-
-function PasoCeremonia({ titulo, hecho, activo, detalle }) {
-  return (
-    <li className={`paso-ceremonia ${hecho ? 'hecho' : ''} ${activo ? 'activo' : ''}`}>
-      <span className="paso-ceremonia-icono">
-        {hecho ? <CheckCircle2 /> : activo ? <Loader2 className="girando" /> : <Hourglass />}
-      </span>
-      <div>
-        <strong>{titulo}</strong>
-        {detalle && <span className="texto-suave">{detalle}</span>}
-      </div>
-    </li>
-  );
-}
 
 /** Lista de deseos propia: se puede editar en cualquier momento. */
 function MiListaDeseos({ id, pid, guardada }) {
@@ -191,7 +176,7 @@ export default function Resultado() {
   const { id } = useParams();
   const { hash } = useLocation();
   const token = decodeURIComponent(hash.replace(/^#/, ''));
-  const { boveda, errorApertura, cargando, estado, trabajando, errorPaso, descubrir } = useCeremonia(id, token);
+  const { boveda, errorApertura, cargando, intercambio, orden, n, registrados, etapa, descubrir } = useEnlacePrivado(id, token);
   // Se lee la lista completa (no solo la del destinatario) para no revelar a quién le toca.
   const deseos = useTiempoReal(boveda ? `deseos/${id}` : null);
   const misDeseos = useMemo(() => aListaEnlaces(deseos.datos?.[boveda?.pid]), [deseos.datos, boveda?.pid]);
@@ -220,7 +205,7 @@ export default function Resultado() {
     );
   }
 
-  if (cargando || !estado || deseos.cargando) {
+  if (cargando || deseos.cargando) {
     return (
       <LayoutParticipante>
         <CargandoPagina texto="Abriendo tu credencial privada…" />
@@ -228,14 +213,7 @@ export default function Resultado() {
     );
   }
 
-  const { intercambio, orden, etapa, n } = estado;
   const yo = orden.find((p) => p.pid === boveda.pid);
-  const marcas = estado.marcas || {};
-  const mias = marcas[boveda.pid] || {};
-  const barajado = estado.enCadena?.[boveda.pid] !== undefined;
-  const otrosPendientes = estado.pendientes.filter((p) => p.pid !== boveda.pid);
-  const miPasoListo =
-    etapa === 'cadena' ? barajado : etapa === 'partes' ? mias.parte : etapa === 'sellado' ? mias.dc : false;
 
   if (!intercambio || !yo) {
     return (
@@ -259,12 +237,12 @@ export default function Resultado() {
           <h1 className="saludo-participante">¡Hola, {yo.nombre}! 🎄</h1>
         </div>
 
-        {etapa === 'alerta' && (
+        {etapa === 'sinResultado' && (
           <div className="aviso aviso-error">
             <ShieldAlert />
             <p>
-              Se detectó una inconsistencia en el sorteo y se detuvo para proteger los resultados. El organizador debe
-              reiniciarlo; después tendrás que registrarte de nuevo.
+              Este sorteo se hizo con una versión anterior de la app y tu resultado no se puede abrir. Pide al
+              organizador que lo reinicie; después tendrás que registrarte de nuevo.
             </p>
           </div>
         )}
@@ -274,67 +252,23 @@ export default function Resultado() {
             <div className="aviso aviso-info">
               <Hourglass />
               <p>
-                {barajado
-                  ? 'Ya estás registrado y tu parte de la mezcla está lista. Cuando el organizador inicie el sorteo, abre este enlace otra vez; no hace falta que coincidas con nadie.'
-                  : 'Ya estás registrado. Preparando tu parte de la mezcla… deja esta página abierta unos segundos.'}
+                Ya estás registrado. En cuanto el organizador inicie el sorteo, aquí mismo verás a quién le regalas:
+                no tienes que esperar a nadie más.
               </p>
             </div>
             <p className="texto-suave centro">
-              {estado.registrados} de {n} participantes registrados
+              {registrados} de {n} participantes registrados
             </p>
           </>
-        )}
-
-        {['cadena', 'partes', 'sellado'].includes(etapa) && (
-          <div className="ceremonia">
-            <div className="ceremonia-cabecera">
-              <Shuffle className={trabajando ? 'girando-lento' : ''} />
-              <div>
-                <h2>Sorteo en curso</h2>
-                <p className="texto-suave">
-                  {miPasoListo
-                    ? 'Tu parte de este paso ya está lista. Puedes cerrar esta página y volver más tarde: nadie tiene que estar conectado al mismo tiempo.'
-                    : 'Tu dispositivo está haciendo su parte; tarda unos segundos.'}
-                </p>
-              </div>
-            </div>
-            <ol className="pasos-ceremonia">
-              <PasoCeremonia
-                titulo="Mezcla secreta"
-                hecho={estado.barajados === n}
-                activo={etapa === 'cadena'}
-                detalle={`${estado.barajados}/${n} listos`}
-              />
-              <PasoCeremonia
-                titulo="Descifrado conjunto"
-                hecho={mias.parte}
-                activo={etapa === 'partes'}
-                detalle={`${estado.partes}/${n} listos`}
-              />
-              <PasoCeremonia
-                titulo="Sellado de resultados"
-                hecho={mias.dc}
-                activo={etapa === 'sellado'}
-                detalle={`${estado.sellos}/${n} listos`}
-              />
-            </ol>
-            {otrosPendientes.length > 0 && (
-              <p className="esperando-a">
-                Falta que abran su enlace: <strong>{otrosPendientes.map((p) => p.nombre).join(', ')}</strong>.
-                {miPasoListo && ' Vuelve cuando quieras para ver tu resultado.'}
-              </p>
-            )}
-            {errorPaso && <p className="error-campo">{errorPaso}</p>}
-          </div>
         )}
 
         {etapa === 'listo' && (
           <Revelacion descubrir={descubrir} intercambio={intercambio} nombrePropio={yo.nombre} deseos={deseos.datos} />
         )}
 
-        {etapa !== 'alerta' && <MiListaDeseos id={id} pid={boveda.pid} guardada={misDeseos} />}
+        {etapa !== 'sinResultado' && <MiListaDeseos id={id} pid={boveda.pid} guardada={misDeseos} />}
 
-        {etapa !== 'alerta' && (
+        {etapa !== 'sinResultado' && (
           <details className="detalles-enlace" open={etapa === 'inscripcion'}>
             <summary>Guardar mi enlace privado</summary>
             <GuardarEnlace id={id} token={token} nombreIntercambio={intercambio.nombre} compacto />

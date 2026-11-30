@@ -1,6 +1,7 @@
 // Operaciones del organizador sobre Realtime Database.
-// Nada en este archivo lee ni puede leer asignaciones: el organizador solo ve
-// nombres, el estado de registro y marcadores de progreso del sorteo.
+// El sorteo se hace aquí, en el navegador del organizador, pero solo se guardan
+// los resultados cifrados para cada participante: la asignación en claro no se
+// guarda ni se muestra (ver SEGURIDAD.md).
 
 import {
   ref,
@@ -16,6 +17,7 @@ import {
 import { db, auth } from '../firebase/config.js';
 import { idAleatorio } from '../utils/aleatorio.js';
 import { aMapaEnlaces } from '../utils/enlaces.js';
+import { sortear, contexto, ordenarParticipantes, ErrorProtocolo } from './protocolo.js';
 
 /** Nodos que dependen de un intercambio (se borran al eliminar o reiniciar). */
 const nodosCeremonia = (id) => ({
@@ -23,7 +25,6 @@ const nodosCeremonia = (id) => ({
   [`secretos/${id}`]: null,
   [`sesiones/${id}`]: null,
   [`bovedas/${id}`]: null,
-  [`cadena/${id}`]: null,
   [`sorteo/${id}`]: null,
 });
 
@@ -72,10 +73,6 @@ export async function actualizarIntercambio(id, formulario, { editarParticipante
   if (editarParticipantes) {
     const limpieza = {};
     // Si se elimina a alguien que ya se había registrado, se libera su registro.
-    // Si ya había barajado, su cifrado está mezclado con los de los demás y no
-    // se puede quitar solo: se vacía la cadena y los demás vuelven a barajar.
-    const enCadena = eliminados.length ? (await leer(`cadena/${id}/de`)) || {} : {};
-    if (eliminados.some((pid) => enCadena[pid] !== undefined)) limpieza[`cadena/${id}`] = null;
     for (const pid of eliminados) {
       limpieza[`registro/${id}/${pid}`] = null;
       limpieza[`secretos/${id}/${pid}`] = null;
@@ -96,9 +93,26 @@ export async function eliminarIntercambio(id) {
   });
 }
 
-/** Cierra la inscripción y abre la ceremonia de sorteo. */
+/**
+ * Cierra la inscripción y hace el sorteo: un solo cambio atómico guarda el
+ * resultado cifrado de cada participante y pasa el intercambio a 'sorteo'.
+ */
 export async function iniciarSorteo(id) {
-  await update(ref(db, `intercambios/${id}`), { estado: 'sorteo', actualizado: serverTimestamp() });
+  const [intercambio, participantes, registro] = await Promise.all([
+    leer(`intercambios/${id}`),
+    leer(`participantes/${id}`),
+    leer(`registro/${id}`),
+  ]);
+  if (!intercambio) throw new ErrorProtocolo('inexistente', 'Este intercambio ya no existe.');
+  if (intercambio.estado !== 'preparacion') throw new ErrorProtocolo('iniciado', 'El sorteo ya se realizó.');
+  const orden = ordenarParticipantes(participantes);
+  const resultados = await sortear(contexto(id, intercambio.epoca), orden, registro);
+  const cambios = {
+    [`intercambios/${id}/estado`]: 'sorteo',
+    [`intercambios/${id}/actualizado`]: serverTimestamp(),
+  };
+  for (const [pid, cifrado] of Object.entries(resultados)) cambios[`sorteo/${id}/resultados/${pid}`] = cifrado;
+  await update(ref(db), cambios);
 }
 
 /**
@@ -115,15 +129,9 @@ export async function reiniciarSorteo(id, epocaActual) {
   });
 }
 
-/**
- * Libera el registro de un participante (p. ej. si alguien se registró por
- * error). Vacía la cadena de mezcla: su cifrado ya estaba barajado con los de
- * los demás, que vuelven a barajar solos al abrir su enlace.
- */
+/** Libera el registro de un participante (p. ej. si alguien se registró por error). */
 export async function liberarRegistro(id, pid) {
-  const enCadena = (await leer(`cadena/${id}/de/${pid}`)) !== null;
   await update(ref(db), {
-    ...(enCadena ? { [`cadena/${id}`]: null } : {}),
     [`registro/${id}/${pid}`]: null,
     [`secretos/${id}/${pid}`]: null,
     [`sesiones/${id}/${pid}`]: null,

@@ -50,7 +50,7 @@ export default function Privacidad() {
         <li>El nombre con el que el organizador te agregó.</li>
         <li>
           Una <strong>sesión anónima</strong> (un identificador aleatorio que no revela quién eres) y material
-          criptográfico del sorteo: claves públicas y datos cifrados que solo tu dispositivo puede abrir.
+          criptográfico del sorteo: tu clave pública y tu resultado cifrado, que solo tu dispositivo puede abrir.
         </li>
         <li>
           Tu <strong>lista de deseos</strong>, si decides crearla (enlaces de productos y notas).
@@ -83,9 +83,10 @@ export default function Privacidad() {
       <h2>4. Quién puede ver qué</h2>
       <ul>
         <li>
-          <strong>El sorteo es secreto para todos</strong>, incluido el organizador y quien opera el sitio: las
-          asignaciones se calculan y cifran en los dispositivos de los participantes. Cada persona solo puede descifrar
-          su propio resultado. Los detalles técnicos están en el documento de seguridad del proyecto.
+          <strong>Cada persona solo puede ver su propio resultado.</strong> El sorteo se hace en el dispositivo del
+          organizador y el resultado de cada participante se guarda cifrado con una llave que solo tiene esa persona; ni
+          la app ni quien opera el sitio guardan o muestran las parejas. Los detalles técnicos y sus límites están en el
+          documento de seguridad del proyecto.
         </li>
         <li>
           Cualquier persona con el enlace del intercambio puede ver su nombre, fecha, presupuesto, ideas de regalo y la

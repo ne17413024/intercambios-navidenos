@@ -54,6 +54,7 @@ const sufijo = Date.now();
 let id;
 let orden;
 const tokens = {};
+const resultados = {};
 
 await prueba('registro e inicio de sesión del organizador', async () => {
   const email = `org${sufijo}@prueba.com`;
@@ -85,26 +86,32 @@ await prueba('otro usuario no puede ver los intercambios del organizador en su p
 
 const dispositivoDe = (i) => (i === 0 ? org : telefonos[i - 1]);
 
-await prueba('todos se registran A LA VEZ y cada quien deja su paso en la cadena de mezcla', async () => {
-  // Registros simultáneos: compiten por el mismo lugar de la cadena y se reacomodan solos.
-  const t = await Promise.all(orden.map((p, i) => dispositivoDe(i).llamar('registrar', { id, pid: p.pid })));
-  orden.forEach((p, i) => (tokens[p.pid] = t[i]));
-  const registro = await org.llamar('leer', `registro/${id}`);
-  assert.equal(Object.keys(registro).length, orden.length);
-  const de = await org.llamar('leer', `cadena/${id}/de`);
-  assert.equal(Object.keys(de || {}).length, orden.length, 'no todos quedaron en la cadena');
-  assert.deepEqual(Object.values(de).sort(), orden.map((_, k) => String(k)).sort());
+await prueba('no se puede iniciar el sorteo si falta alguien por registrarse', async () => {
+  await org.llamar('registrar', { id, pid: orden[0].pid }).then((t) => (tokens[orden[0].pid] = t));
+  await assert.rejects(org.llamar('iniciarSorteo', { id }), /pendiente/);
+  assert.equal((await org.llamar('leer', `intercambios/${id}`)).estado, 'preparacion');
 });
 
-await prueba('liberar a alguien que ya barajó vacía la cadena; los demás vuelven a barajar con una visita', async () => {
+await prueba('todos se registran A LA VEZ, cada quien desde su teléfono', async () => {
+  const resto = orden.slice(1);
+  const t = await Promise.all(resto.map((p, i) => dispositivoDe(i + 1).llamar('registrar', { id, pid: p.pid })));
+  resto.forEach((p, i) => (tokens[p.pid] = t[i]));
+  const registro = await org.llamar('leer', `registro/${id}`);
+  assert.equal(Object.keys(registro).length, orden.length);
+});
+
+await prueba('antes de iniciar, el enlace privado abre pero aún no hay resultado', async () => {
+  const r = await telefonos[0].llamar('ver', { id, token: tokens[orden[1].pid] });
+  assert.equal(r.yo, orden[1].pid);
+  assert.equal(r.destino, null);
+});
+
+await prueba('liberar a alguien invalida su enlace y puede registrarse de nuevo', async () => {
   const p = orden[2];
   await org.llamar('liberar', { id, pid: p.pid });
-  assert.equal(await org.llamar('leer', `cadena/${id}`), null);
   await assert.rejects(telefonos[1].llamar('abrir', { id, token: tokens[p.pid] }), /invalido/);
   tokens[p.pid] = await telefonos[1].llamar('registrar', { id, pid: p.pid });
-  for (const i of [4, 0, 3, 1]) await dispositivoDe(i).llamar('visita', { id, token: tokens[orden[i].pid] });
-  const de = await org.llamar('leer', `cadena/${id}/de`);
-  assert.equal(Object.keys(de || {}).length, orden.length);
+  assert.equal(await telefonos[1].llamar('abrir', { id, token: tokens[p.pid] }), p.pid);
 });
 
 await prueba('un nombre ya registrado no puede reclamarse de nuevo', async () => {
@@ -122,21 +129,20 @@ await prueba('un enlace con token falso o alterado no funciona', async () => {
   await assert.rejects(telefonos[0].llamar('abrir', { id, token: 'corto' }), /token/);
 });
 
-const resultados = {};
-await prueba('sorteo SIN coincidir: cada quien entra solo, hace su parte y se va (orden distinto cada ronda)', async () => {
+await prueba('al iniciar, cada quien ve su resultado de inmediato aunque los demás no hayan abierto nada', async () => {
   await org.llamar('iniciarSorteo', { id });
-  const mezclar = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(([, v]) => v);
-  let rondas = 0;
-  while (Object.keys(resultados).length < orden.length) {
-    rondas++;
-    assert.ok(rondas <= 3, 'hicieron falta más de 3 visitas por persona');
-    // Una visita a la vez: nadie más está conectado mientras tanto.
-    for (const i of mezclar(orden.map((_, k) => k))) {
-      const r = await dispositivoDe(i).llamar('visita', { id, token: tokens[orden[i].pid] });
-      if (r.destino) resultados[r.yo] = r.destino;
-    }
+  assert.equal((await org.llamar('leer', `intercambios/${id}`)).estado, 'sorteo');
+  // Una sola visita por persona, en orden aleatorio y sin que nadie más esté conectado.
+  const mezclados = orden.map((_, k) => k).map((k) => [Math.random(), k]).sort((x, y) => x[0] - y[0]).map(([, k]) => k);
+  for (const i of mezclados) {
+    const r = await dispositivoDe(i).llamar('ver', { id, token: tokens[orden[i].pid] });
+    assert.ok(r.destino, `${orden[i].nombre} no vio su resultado en su primera visita`);
+    resultados[r.yo] = r.destino;
   }
-  assert.equal(Object.keys(resultados).length, orden.length);
+});
+
+await prueba('no se puede volver a sortear ni sobrescribir resultados', async () => {
+  await assert.rejects(org.llamar('iniciarSorteo', { id }), /iniciado/);
 });
 
 await prueba('eliminar cuenta: contraseña incorrecta no borra nada; la correcta borra cuenta, perfil e intercambios', async () => {
@@ -179,27 +185,16 @@ await prueba('sin autoasignaciones y cada quien recibe exactamente un regalo', (
 await prueba('el enlace privado funciona desde otro dispositivo y da el mismo resultado', async () => {
   const nuevo = dispositivo();
   const p = orden[3];
-  const r = await nuevo.llamar('ceremonia', { id, token: tokens[p.pid] });
+  const r = await nuevo.llamar('ver', { id, token: tokens[p.pid] });
   assert.equal(r.destino, resultados[p.pid]);
   await nuevo.cerrar();
 });
 
-await prueba('el organizador, leyendo TODO lo que las reglas le permiten, no ve asignaciones en claro', async () => {
-  const visible = JSON.stringify({
-    i: await org.llamar('leer', `intercambios/${id}`),
-    p: await org.llamar('leer', `participantes/${id}`),
-    r: await org.llamar('leer', `registro/${id}`),
-    c: await org.llamar('leer', `cadena/${id}`),
-    s: await org.llamar('leer', `sorteo/${id}`),
-  });
+await prueba('lo que se guarda del sorteo son solo resultados cifrados, sin nombres ni pid en claro', async () => {
   const sorteo = await org.llamar('leer', `sorteo/${id}`);
-  const cadena = await org.llamar('leer', `cadena/${id}`);
-  // Los pid solo aparecen como claves o autoría de cada paso, nunca dentro de los datos cifrados.
-  const valores = JSON.stringify([
-    Object.values(cadena.pasos).map((p) => p.lista),
-    Object.values(sorteo.partes),
-    Object.values(sorteo.dc),
-  ]);
+  // Los pid solo aparecen como claves de cada resultado, nunca dentro de los cifrados.
+  const valores = JSON.stringify(Object.values(sorteo.resultados));
+  assert.equal(Object.keys(sorteo.resultados).length, orden.length);
   for (const p of orden) assert.ok(!valores.includes(p.pid), 'un pid aparece dentro de datos del sorteo');
   // Un nombre corto ("Ana") puede aparecer por azar DENTRO del base64 aleatorio;
   // lo que no debe existir es el nombre como texto en claro (delimitado).
@@ -207,7 +202,6 @@ await prueba('el organizador, leyendo TODO lo que las reglas le permiten, no ve 
     const enClaro = new RegExp(`(^|[^A-Za-z0-9_-])${p.nombre}([^A-Za-z0-9_-]|$)`);
     assert.ok(!enClaro.test(valores), 'un nombre aparece en claro dentro de datos del sorteo');
   }
-  assert.ok(visible.length > 0);
 });
 
 await prueba('reinicio controlado invalida los enlaces anteriores', async () => {

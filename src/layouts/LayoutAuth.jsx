@@ -17,7 +17,7 @@ export default function LayoutAuth({ titulo, subtitulo, avisoLegal = true, child
                 <Users /> Invita a tu familia, amigos o compañeros.
               </li>
               <li>
-                <ShieldCheck /> Sorteo cifrado: ni el organizador conoce las parejas.
+                <ShieldCheck /> Resultados cifrados: cada quien ve solo el suyo.
               </li>
               <li>
                 <Gift /> Cada quien descubre en privado a quién le regala.

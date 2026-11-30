@@ -1,12 +1,10 @@
-import { Hourglass, Shuffle, Gift, CheckCheck, ShieldAlert } from 'lucide-react';
+import { Hourglass, Gift, CheckCheck } from 'lucide-react';
 import { ETIQUETAS_ESTADO } from '../utils/estado.js';
 
 const ICONOS = {
   preparacion: Hourglass,
-  curso: Shuffle,
   realizado: Gift,
   finalizado: CheckCheck,
-  alerta: ShieldAlert,
 };
 
 export default function EstadoInsignia({ estado }) {

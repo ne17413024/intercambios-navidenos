@@ -8,7 +8,7 @@ import PieLegal from '../components/PieLegal.jsx';
 const PASOS = [
   { icono: Sparkles, titulo: 'Crea tu intercambio', texto: 'Ponle nombre, fecha, presupuesto y agrega a los participantes.' },
   { icono: Share2, titulo: 'Comparte las invitaciones', texto: 'Envía a cada persona su invitación por WhatsApp en un toque.' },
-  { icono: Shuffle, titulo: 'Sorteo en secreto', texto: 'Los teléfonos de los participantes hacen el sorteo cifrado entre todos.' },
+  { icono: Shuffle, titulo: 'Sorteo en secreto', texto: 'Un clic y listo: cada quien ve a quién le regala al instante, sin esperar a los demás.' },
   { icono: Gift, titulo: 'Descubre a quién regalas', texto: 'Cada quien ve solo su resultado, con una revelación especial.' },
 ];
 
@@ -52,7 +52,7 @@ export default function Landing() {
               </Link>
             </div>
             <p className="hero-nota">
-              <Lock size={14} /> El sorteo se cifra entre los participantes. Ni el organizador puede ver las parejas.
+              <Lock size={14} /> Cada resultado se guarda cifrado: cada quien ve solo el suyo, al instante.
             </p>
           </div>
 
@@ -99,9 +99,9 @@ export default function Landing() {
           <div>
             <h2>Privacidad real, no solo escondida</h2>
             <p>
-              Cada participante genera su propia llave secreta en su teléfono. El sorteo se realiza mezclando datos
-              cifrados entre todos, de modo que ninguna persona —ni quien organiza— puede saber quién le regala a quién.
-              Tu resultado se descifra únicamente en tu dispositivo.
+              Cada participante genera su propia llave secreta en su teléfono. Al hacer el sorteo, el resultado de cada
+              persona se guarda cifrado con su llave: la app no guarda ni le muestra las parejas a nadie, ni siquiera a
+              quien organiza. Tu resultado se descifra únicamente en tu dispositivo.
             </p>
           </div>
         </div>
