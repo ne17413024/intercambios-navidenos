@@ -162,13 +162,20 @@ export default function Participar() {
           </div>
         )}
 
-        {datos.estado !== 'preparacion' ? (
+        {datos.estado !== 'preparacion' && recordado ? null : datos.estado !== 'preparacion' ? (
           <div className="aviso aviso-info">
             <Lock />
-            <p>
-              La inscripción ya está cerrada y el sorteo está en marcha. Si ya te registraste, abre el enlace privado que
-              guardaste para participar y ver tu resultado.
-            </p>
+            <div className="pila" style={{ gap: '0.5rem' }}>
+              <p>
+                La inscripción ya está cerrada y el sorteo está en marcha. Si ya te registraste, abre el enlace privado
+                que guardaste para ver tu resultado.
+              </p>
+              <p>
+                <strong>¿Perdiste tu enlace?</strong> No lo encontramos en este navegador. Abre esta misma invitación en
+                el celular y la app donde te registraste (por ejemplo, desde WhatsApp si ahí la abriste) y aparecerá el
+                botón “Abrir mi enlace”. Si ya no lo tienes en ningún lado, pide al organizador que reinicie el sorteo.
+              </p>
+            </div>
           </div>
         ) : (
           <>

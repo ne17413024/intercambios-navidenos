@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, CalendarDays, Wallet, Pencil, Trash2, Users, Link2, BadgeCheck, Clock, ShieldCheck,
-  Shuffle, RotateCcw, Play, ShieldAlert, Unlink, Lock, Gift, Info, Heart, Lightbulb, AlertTriangle,
+  Shuffle, RotateCcw, Play, ShieldAlert, Unlink, Lock, Gift, Info, Heart, Lightbulb, AlertTriangle, KeyRound,
 } from 'lucide-react';
 import { useTiempoReal } from '../hooks/useTiempoReal.js';
 import { useAuth, useToast } from '../hooks/useAuth.js';
@@ -75,6 +75,10 @@ export default function DetalleIntercambio() {
   const mensajeGeneral =
     `🎄 ¡Estás invitado al intercambio "${datos.nombre}" (${formatearFecha(datos.fecha)})! ` +
     `Entra, elige tu nombre y genera tu enlace privado: ${general}`;
+  const mensajeRecuperar = (p) =>
+    `🔑 ¡Hola ${p.nombre}! Si perdiste tu enlace privado de "${datos.nombre}", abre este enlace en el MISMO celular ` +
+    `y la MISMA app donde te registraste (si te registraste desde WhatsApp, ábrelo desde WhatsApp) y toca ` +
+    `"Abrir mi enlace": ${enlaceInvitacion(id, p.pid)}`;
   const mensajeSorteoListo =
     `🎁 ¡Ya está el sorteo de "${datos.nombre}"! Abre tu enlace privado (el que guardaste al registrarte) para ver a quién le regalas.`;
 
@@ -201,6 +205,13 @@ export default function DetalleIntercambio() {
               </div>
             )}
 
+            {!enPreparacion && !sorteoAnterior && (
+              <p className="ayuda-chica">
+                <KeyRound size={14} /> ¿Alguien perdió su enlace? Usa <strong>Reenviar</strong> junto a su nombre: si
+                abre ese mensaje en el mismo celular y la misma app donde se registró, recupera su enlace sin reiniciar.
+              </p>
+            )}
+
             {!enPreparacion && (
               <button type="button" className="btn btn-peligro" onClick={() => setDialogo('reiniciar')}>
                 <RotateCcw /> Reiniciar sorteo
@@ -266,6 +277,17 @@ export default function DetalleIntercambio() {
                           >
                             <Unlink />
                           </button>
+                        </>
+                      )}
+                      {!enPreparacion && !sorteoAnterior && reg && (
+                        <>
+                          <BotonCopiar
+                            texto={enlaceInvitacion(id, p.pid)}
+                            etiqueta={`Copiar enlace de recuperación de ${p.nombre}`}
+                            chico
+                            soloIcono
+                          />
+                          <BotonWhatsApp mensaje={mensajeRecuperar(p)} etiqueta="Reenviar" chico />
                         </>
                       )}
                       {enPreparacion && (reg || regAnterior) && (
