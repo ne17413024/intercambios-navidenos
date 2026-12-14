@@ -1329,6 +1329,43 @@
   color: var(--verde-800);
 }
 
+/* ---------- Recuperar resultados perdidos ---------- */
+
+.recuperar-perdidos summary svg {
+  vertical-align: -3px;
+  margin-right: 0.25rem;
+}
+
+.recuperar-perdidos > .pila {
+  margin-top: 0.75rem;
+}
+
+.lista-recuperados {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.lista-recuperados li {
+  gap: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radio);
+  background: var(--verde-50);
+  flex-wrap: wrap;
+}
+
+.ayudar-organizador {
+  text-align: left;
+}
+
+.ayudar-organizador p svg {
+  width: 15px;
+  height: 15px;
+  vertical-align: -2px;
+}
+
 .saludo-participante {
   font-size: clamp(1.8rem, 6vw, 2.5rem) !important;
 }

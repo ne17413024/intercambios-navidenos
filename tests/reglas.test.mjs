@@ -229,6 +229,26 @@ await prueba('ideas del organizador: solo el dueño, solo enlaces http(s)', asyn
   await assertFails(ana.ref(`intercambios/${EX}/ideas/e1`).set({ url: 'https://a.mx' }));
 });
 
+await prueba('ayuda al organizador: solo el participante manda su resultado; solo el organizador lo lee', async () => {
+  await assertSucceeds(ana.ref(`ayuda/${EX}/${PA}`).set(PB));
+  await assertSucceeds(anaOtroDispositivo.ref(`ayuda/${EX}/${PA}`).set(PB)); // dispositivo vinculado
+  await assertFails(beto.ref(`ayuda/${EX}/${PA}`).set(PC)); // por otra persona
+  await assertFails(intruso.ref(`ayuda/${EX}/${PB}`).set(PA)); // sin sesión
+  await assertFails(owner.ref(`ayuda/${EX}/${PB}`).set(PA)); // el organizador no inventa resultados
+  await assertFails(beto.ref(`ayuda/${EX}/${PB}`).set(PB)); // a sí mismo
+  await assertFails(beto.ref(`ayuda/${EX}/${PB}`).set('pidNadieXXXXX9')); // no participa
+  await assertFails(beto.ref(`ayuda/${EX}/${PB}`).set('../x/y'));
+  await assertFails(beto.ref(`ayuda/${EX}/${PB}`).set({ a: PA }));
+  await assertSucceeds(beto.ref(`ayuda/${EX}/${PB}`).set(PA));
+  await assertSucceeds(owner.ref(`ayuda/${EX}`).get());
+  await assertSucceeds(ana.ref(`ayuda/${EX}/${PA}`).get()); // el suyo
+  await assertFails(ana.ref(`ayuda/${EX}`).get());
+  await assertFails(ana.ref(`ayuda/${EX}/${PB}`).get());
+  await assertFails(intruso.ref(`ayuda/${EX}`).get());
+  await assertFails(owner.ref(`ayuda/${EX}/${PA}`).remove()); // no borra por partes
+  await assertSucceeds(ana.ref(`ayuda/${EX}/${PA}`).remove()); // la participante puede retirarlo
+});
+
 await prueba('reinicio controlado: nueva época e invalidación de credenciales', async () => {
   await assertSucceeds(
     owner.ref().update({
@@ -239,10 +259,13 @@ await prueba('reinicio controlado: nueva época e invalidación de credenciales'
       [`sesiones/${EX}`]: null,
       [`bovedas/${EX}`]: null,
       [`sorteo/${EX}`]: null,
+      [`ayuda/${EX}`]: null,
     }),
   );
   // La antigua credencial de Ana ya no sirve para vincular sesiones.
   await assertFails(ana.ref(`sesiones/${EX}/${PA}/anonAna`).set(W_ANA));
+  // Ni para mandar ayuda: ya no hay sorteo ni sesión.
+  await assertFails(ana.ref(`ayuda/${EX}/${PA}`).set(PB));
 });
 
 await prueba('otro usuario no puede borrar datos del intercambio; el dueño sí lo elimina todo', async () => {
@@ -257,6 +280,7 @@ await prueba('otro usuario no puede borrar datos del intercambio; el dueño sí 
       [`bovedas/${EX}`]: null,
       [`sorteo/${EX}`]: null,
       [`deseos/${EX}`]: null,
+      [`ayuda/${EX}`]: null,
     }),
   );
 });

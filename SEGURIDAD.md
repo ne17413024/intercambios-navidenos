@@ -107,7 +107,20 @@ sin reinicio.
 6. **Enlace perdido.** Si alguien pierde su enlace después de iniciar, su
    resultado no se puede recuperar (nadie más tiene su clave) y hay que reiniciar.
    Por eso se ofrece "Recordar en este dispositivo" (guarda el token **solo** en el
-   `localStorage` del propio participante; se puede desactivar).
+   `localStorage` del propio participante; se puede desactivar). Ese recuerdo es
+   uno por intercambio y por navegador: si dos personas se registran en el mismo
+   celular y la misma app, solo queda el enlace de la última.
+
+   **Recuperación por descarte (opcional).** Para no reiniciar, el organizador
+   puede pedir a los demás que, desde su enlace, toquen *Ayudar al organizador*:
+   su navegador descifra su resultado y guarda en `ayuda/ID/PID` el identificador
+   de la persona a la que le regala. Solo lo escriben quienes tienen la sesión de
+   ese participante (`sesiones`) y solo lo lee el organizador; se borra al
+   reiniciar o eliminar. Con eso el panel deduce los nombres que nadie mencionó y
+   propone un reparto sin autoasignaciones (si hay varias formas, cualquiera
+   completa un sorteo válido). **Costo:** el organizador conoce el resultado de
+   quien lo mande, y un participante podría mandar un dato falso; por eso es
+   voluntario y se pide solo cuando hace falta.
 7. **El dueño del proyecto Firebase** puede leer las credenciales de escritura, que
    no permiten descifrar nada, pero sí escribir la lista de deseos en nombre de un
    participante.

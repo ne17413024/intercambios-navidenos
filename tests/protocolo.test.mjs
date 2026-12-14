@@ -12,6 +12,7 @@ import {
   ErrorProtocolo,
 } from '../src/services/protocolo.js';
 import { deBase64Url, aBase64Url } from '../src/services/cripto.js';
+import { deducirFaltantes, asignacionSegura } from '../src/utils/recuperacion.js';
 
 let fallos = 0;
 async function prueba(nombre, fn) {
@@ -162,6 +163,53 @@ await prueba('un token incorrecto no abre la bóveda', async () => {
   const c = await crearCredenciales('X', 1, 'pid1');
   const otro = await crearCredenciales('X', 1, 'pid2');
   await assert.rejects(abrirBoveda(otro.token, 'X', c.bovedaCifrada), ErrorProtocolo);
+});
+
+// ---------------------------------------------------------------------------
+console.log('Recuperación por descarte');
+
+await prueba('con una persona faltante se deduce su resultado exacto', () => {
+  const pids = ['A', 'B', 'C', 'D', 'E'];
+  const asig = { A: 'C', B: 'A', C: 'E', D: 'B', E: 'D' };
+  for (const perdido of pids) {
+    const ayuda = Object.fromEntries(Object.entries(asig).filter(([g]) => g !== perdido));
+    const r = deducirFaltantes(pids, ayuda);
+    assert.deepEqual(r.faltan, [perdido]);
+    assert.equal(r.opciones.length, 1);
+    assert.equal(r.opciones[0][perdido], asig[perdido]);
+    assert.equal(asignacionSegura(r.faltan, r.opciones)[perdido], asig[perdido]);
+  }
+});
+
+await prueba('con varias faltantes, todo reparto sugerido completa un desarreglo válido', () => {
+  for (let k = 0; k < 300; k++) {
+    const n = 4 + (k % 9);
+    const pids = Array.from({ length: n }, (_, i) => `p${i}`);
+    const perm = generarDesarreglo(n);
+    const asig = Object.fromEntries(pids.map((p, i) => [p, pids[perm[i]]]));
+    const perdidos = new Set([k % n, (k + 1) % n, (k + 3) % n].slice(0, 1 + (k % 3)).map((i) => pids[i]));
+    const ayuda = Object.fromEntries(Object.entries(asig).filter(([g]) => !perdidos.has(g)));
+    const r = deducirFaltantes(pids, ayuda);
+    assert.ok(r.opciones.length >= 1);
+    assert.ok(r.opciones.some((o) => [...perdidos].every((g) => o[g] === asig[g]))); // el real está entre las opciones
+    for (const o of r.opciones) {
+      const completo = { ...ayuda, ...o };
+      assert.equal(new Set(Object.values(completo)).size, n);
+      for (const p of pids) assert.notEqual(completo[p], p);
+    }
+    const seguras = asignacionSegura(r.faltan, r.opciones);
+    for (const g of r.faltan) if (seguras[g]) assert.equal(seguras[g], asig[g]);
+  }
+});
+
+await prueba('detecta resultados repetidos y datos ajenos', () => {
+  const pids = ['A', 'B', 'C', 'D'];
+  const r = deducirFaltantes(pids, { A: 'B', C: 'B' });
+  assert.deepEqual(r.repetidos, ['B']);
+  assert.equal(r.opciones.length, 0);
+  const s = deducirFaltantes(pids, { A: 'Z', B: 'C' }); // Z no es participante: se ignora
+  assert.deepEqual(s.faltan, ['A', 'C', 'D']);
+  assert.deepEqual(deducirFaltantes(pids, null).faltan, pids);
 });
 
 console.log(fallos ? `\n${fallos} prueba(s) fallaron` : '\nTodas las pruebas pasaron');

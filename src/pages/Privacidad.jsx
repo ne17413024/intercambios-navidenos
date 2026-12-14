@@ -85,8 +85,10 @@ export default function Privacidad() {
         <li>
           <strong>Cada persona solo puede ver su propio resultado.</strong> El sorteo se hace en el dispositivo del
           organizador y el resultado de cada participante se guarda cifrado con una llave que solo tiene esa persona; ni
-          la app ni quien opera el sitio guardan o muestran las parejas. Los detalles técnicos y sus límites están en el
-          documento de seguridad del proyecto.
+          la app ni quien opera el sitio guardan o muestran las parejas. La única excepción es voluntaria: si alguien
+          pierde su enlace, puedes tocar “Ayudar al organizador” para que solo el organizador vea a quién le regalas y
+          pueda deducir el resultado de esa persona. Los detalles técnicos y sus límites están en el documento de
+          seguridad del proyecto.
         </li>
         <li>
           Cualquier persona con el enlace del intercambio puede ver su nombre, fecha, presupuesto, ideas de regalo y la

@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, CalendarDays, Wallet, Pencil, Trash2, Users, Link2, BadgeCheck, Clock, ShieldCheck,
   Shuffle, RotateCcw, Play, ShieldAlert, Unlink, Lock, Gift, Info, Heart, Lightbulb, AlertTriangle, KeyRound,
+  HandHeart, Eye, EyeOff,
 } from 'lucide-react';
 import { useTiempoReal } from '../hooks/useTiempoReal.js';
 import { useAuth, useToast } from '../hooks/useAuth.js';
@@ -19,6 +20,7 @@ import {
 import { mensajeError } from '../utils/errores.js';
 import { aListaEnlaces } from '../utils/enlaces.js';
 import { ListaEnlaces } from '../components/Enlaces.jsx';
+import { deducirFaltantes, asignacionSegura } from '../utils/recuperacion.js';
 
 function BarraPaso({ etiqueta, valor, total, activo }) {
   const pct = total ? Math.round((valor / total) * 100) : 0;
@@ -37,6 +39,101 @@ function BarraPaso({ etiqueta, valor, total, activo }) {
   );
 }
 
+/**
+ * Recuperación por descarte: los que conservan su enlace mandan a quién le
+ * regalan y aquí se deduce qué les toca a quienes lo perdieron.
+ */
+function RecuperarPerdidos({ datos, orden, ayuda }) {
+  const [mostrar, setMostrar] = useState(false);
+  const nombre = (pid) => orden.find((p) => p.pid === pid)?.nombre ?? '¿?';
+  const pids = orden.map((p) => p.pid);
+  const { enviaron, faltan, repetidos, opciones, demasiados } = deducirFaltantes(pids, ayuda);
+  const seguras = asignacionSegura(faltan, opciones);
+  const propuesta = opciones[0];
+
+  const mensajePedir =
+    `🙏 ¡Hola! En "${datos.nombre}" alguien perdió su enlace. Para no reiniciar el sorteo: abre tu enlace privado, ` +
+    `descubre tu resultado y toca "Ayudar al organizador". Solo el organizador lo verá.`;
+  const mensajeResultado = (giver, receptor) =>
+    `🎁 ¡Hola ${nombre(giver)}! En "${datos.nombre}" te toca regalarle a: ${nombre(receptor)}. ¡Shhh, es secreto!`;
+
+  return (
+    <details className="detalles-enlace recuperar-perdidos">
+      <summary>
+        <HandHeart size={16} /> Recuperar resultados perdidos
+      </summary>
+      <div className="pila" style={{ gap: '0.75rem' }}>
+        <p className="texto-suave">
+          Si alguien perdió su enlace y no lo recupera con “Reenviar”, pide a los demás que abran su enlace y toquen
+          “Ayudar al organizador”. Cuando solo falten quienes perdieron su enlace, aquí verás a quién le toca a cada uno.
+          Ojo: tú verás a quién le regala cada persona que lo mande.
+        </p>
+        <BotonWhatsApp mensaje={mensajePedir} etiqueta="Pedir ayuda al grupo" chico />
+        <BarraPaso etiqueta="Ya mandaron su resultado" valor={enviaron.length} total={orden.length} activo />
+        {faltan.length > 0 && (
+          <p className="ayuda-chica">
+            <Clock size={14} /> Faltan: {faltan.map(nombre).join(', ')}
+          </p>
+        )}
+
+        {repetidos.length > 0 && (
+          <div className="aviso aviso-error">
+            <AlertTriangle />
+            <p>
+              Más de una persona dijo que le regala a {repetidos.map(nombre).join(', ')}. Alguien se equivocó: pídeles
+              que abran su enlace de nuevo y revisen.
+            </p>
+          </div>
+        )}
+
+        {!repetidos.length && faltan.length > 0 && demasiados && (
+          <p className="ayuda-chica">
+            <Info size={14} /> Todavía faltan muchas personas; espera a que más manden su resultado.
+          </p>
+        )}
+
+        {!repetidos.length && faltan.length > 0 && !demasiados && !propuesta && (
+          <div className="aviso aviso-error">
+            <AlertTriangle />
+            <p>Con lo que mandaron no hay un reparto posible. Pide a todos que revisen su resultado.</p>
+          </div>
+        )}
+
+        {!repetidos.length && propuesta && (
+          <>
+            <p className="ayuda-chica">
+              <Info size={14} /> Úsalo solo cuando los que faltan sean justo quienes perdieron su enlace.
+            </p>
+            <button type="button" className="btn btn-secundario btn-chico" onClick={() => setMostrar((m) => !m)}>
+              {mostrar ? <EyeOff /> : <Eye />}
+              {mostrar ? 'Ocultar' : 'Ver a quién le toca a quienes faltan'}
+            </button>
+            {mostrar && (
+              <ul className="lista-recuperados">
+                {faltan.map((giver) => (
+                  <li key={giver} className="fila-entre">
+                    <span>
+                      <strong>{nombre(giver)}</strong> le regala a <strong>{nombre(propuesta[giver])}</strong>
+                      {!seguras[giver] && <span className="texto-suave"> (sugerido)</span>}
+                    </span>
+                    <BotonWhatsApp mensaje={mensajeResultado(giver, propuesta[giver])} etiqueta="Enviar" chico />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {mostrar && opciones.length > 1 && (
+              <p className="ayuda-chica">
+                <Info size={14} /> Hay {opciones.length} formas posibles de repartir los que faltan y cualquiera es
+                válida: nadie se toca a sí mismo y quienes ya compraron no cambian nada.
+              </p>
+            )}
+          </>
+        )}
+      </div>
+    </details>
+  );
+}
+
 export default function DetalleIntercambio() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -47,6 +144,9 @@ export default function DetalleIntercambio() {
   const registro = useTiempoReal(`registro/${id}`);
   const resultados = useTiempoReal(`sorteo/${id}/resultados`);
   const deseos = useTiempoReal(`deseos/${id}`);
+  const ayuda = useTiempoReal(
+    intercambio.datos?.owner === usuario.uid && intercambio.datos?.estado === 'sorteo' ? `ayuda/${id}` : null,
+  );
   const [dialogo, setDialogo] = useState(null); // 'eliminar' | 'iniciar' | 'reiniciar' | { liberar }
 
   const datos = intercambio.datos;
@@ -212,6 +312,8 @@ export default function DetalleIntercambio() {
               </p>
             )}
 
+            {!enPreparacion && !sorteoAnterior && <RecuperarPerdidos datos={datos} orden={orden} ayuda={ayuda.datos} />}
+
             {!enPreparacion && (
               <button type="button" className="btn btn-peligro" onClick={() => setDialogo('reiniciar')}>
                 <RotateCcw /> Reiniciar sorteo
@@ -331,7 +433,8 @@ export default function DetalleIntercambio() {
             </p>
             <p>
               Al iniciar, tu teléfono hace el sorteo en un instante y guarda el resultado de cada persona cifrado con
-              su llave. Las parejas no se guardan ni se muestran en ninguna pantalla.
+              su llave. Las parejas no se guardan ni se muestran, salvo los resultados que alguien decida mandarte
+              para recuperar el de quien perdió su enlace.
             </p>
             <p className="ayuda-chica">
               <Info size={14} /> Si alguien te dice que su nombre “ya estaba registrado” sin haberlo hecho, usa

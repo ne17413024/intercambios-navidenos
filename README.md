@@ -90,6 +90,7 @@ Firebase y nunca se sube al repositorio.
 | `secretos/{id}/{pid}` | Credencial de escritura derivada del token | **Nadie** | Al registrarse; el creador solo puede borrar |
 | `sesiones/{id}/{pid}/{uid}` | Vincula un dispositivo al participante | **Nadie** | Solo quien presenta la credencial correcta |
 | `bovedas/{id}/{idSecreto}` | Claves privadas **cifradas** con el token | Solo con el ID exacto (no se puede listar) | Una sola vez |
+| `ayuda/{id}/{pid}` | A quién le regala el participante, si decide mandarlo para recuperar el resultado de alguien que perdió su enlace | Solo el creador (y el propio participante, el suyo) | El participante desde su enlace, solo durante el sorteo; el creador solo puede borrarlo todo |
 | `sorteo/{id}/resultados/{pid}` | Resultado de cada participante, **cifrado con su clave pública** | Quien conozca el ID (cifrado) | Solo el creador, al iniciar el sorteo y una sola vez; después solo puede borrarlo todo (reiniciar) |
 
 ## 7. Variables de entorno

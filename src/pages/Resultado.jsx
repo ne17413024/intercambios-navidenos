@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import {
   Gift, Lock, ShieldAlert, Hourglass, CalendarDays, Wallet, Sparkles, RefreshCw, EyeOff, Heart, Lightbulb, Save,
+  HandHeart, Check,
 } from 'lucide-react';
 import LayoutParticipante from '../layouts/LayoutParticipante.jsx';
 import CargandoPagina from '../components/Cargando.jsx';
@@ -10,7 +11,7 @@ import { EditorEnlaces, ListaEnlaces } from '../components/Enlaces.jsx';
 import { Spinner } from '../components/Cargando.jsx';
 import { useEnlacePrivado } from '../hooks/useEnlacePrivado.js';
 import { useTiempoReal } from '../hooks/useTiempoReal.js';
-import { guardarDeseos } from '../services/participacion.js';
+import { guardarDeseos, enviarAyuda, retirarAyuda } from '../services/participacion.js';
 import { aListaEnlaces } from '../utils/enlaces.js';
 import { useToast } from '../hooks/useAuth.js';
 import { formatearFecha, textoPresupuesto } from '../utils/formato.js';
@@ -63,6 +64,57 @@ function MiListaDeseos({ id, pid, guardada }) {
   );
 }
 
+/**
+ * Si alguien perdió su enlace, el organizador puede pedir a los demás que le
+ * digan a quién le regalan para deducir por descarte el resultado que falta.
+ */
+function AyudarOrganizador({ id, pid, destino, enviado }) {
+  const toast = useToast();
+  const [ocupado, setOcupado] = useState(false);
+  const yaEnviado = enviado === destino.pid;
+
+  const cambiar = async () => {
+    setOcupado(true);
+    try {
+      if (yaEnviado) {
+        await retirarAyuda(id, pid);
+        toast.exito('Retiraste tu resultado');
+      } else {
+        await enviarAyuda(id, pid, destino.pid);
+        toast.exito('¡Gracias! El organizador ya lo recibió');
+      }
+    } catch (e) {
+      toast.error(mensajeError(e, 'No se pudo enviar. Intenta de nuevo.'));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  return (
+    <div className="aviso aviso-info ayudar-organizador">
+      <HandHeart />
+      <div className="pila" style={{ gap: '0.5rem' }}>
+        {yaEnviado ? (
+          <p>
+            <Check size={15} /> <strong>Ya le mandaste tu resultado al organizador.</strong> Con eso podrá ayudar a
+            quien perdió su enlace.
+          </p>
+        ) : (
+          <p>
+            <strong>¿Alguien del grupo perdió su enlace?</strong> Si el organizador te lo pidió, toca el botón: le dirás
+            solo al organizador a quién le regalas y así podrá saber, por descarte, a quién le toca a quien lo perdió. Nadie más
+            lo verá.
+          </p>
+        )}
+        <button type="button" className={`btn ${yaEnviado ? 'btn-fantasma' : 'btn-primario'} btn-chico`} onClick={cambiar} disabled={ocupado}>
+          {ocupado ? <Spinner /> : yaEnviado ? <EyeOff /> : <HandHeart />}
+          {yaEnviado ? 'Retirar mi resultado' : 'Ayudar al organizador'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function IdeasRegalo({ deseos, ideas }) {
   if (!deseos.length && !ideas.length) return null;
   return (
@@ -87,7 +139,7 @@ function IdeasRegalo({ deseos, ideas }) {
   );
 }
 
-function Revelacion({ descubrir, intercambio, nombrePropio, deseos }) {
+function Revelacion({ id, pid, descubrir, intercambio, nombrePropio, deseos, ayudaEnviada }) {
   const toast = useToast();
   const [fase, setFase] = useState('cerrado'); // cerrado | abriendo | abierto
   const [destino, setDestino] = useState(null);
@@ -140,6 +192,7 @@ function Revelacion({ descubrir, intercambio, nombrePropio, deseos }) {
         )}
         <IdeasRegalo deseos={aListaEnlaces(deseos?.[destino.pid])} ideas={aListaEnlaces(intercambio.ideas)} />
         <p className="texto-suave">¡Shhh! Es un secreto. Puedes volver a consultarlo cuando quieras con tu enlace.</p>
+        <AyudarOrganizador id={id} pid={pid} destino={destino} enviado={ayudaEnviada} />
         <button type="button" className="btn btn-secundario" onClick={ocultar}>
           <EyeOff /> Ocultar
         </button>
@@ -179,6 +232,7 @@ export default function Resultado() {
   const { boveda, errorApertura, cargando, intercambio, orden, n, registrados, etapa, descubrir } = useEnlacePrivado(id, token);
   // Se lee la lista completa (no solo la del destinatario) para no revelar a quién le toca.
   const deseos = useTiempoReal(boveda ? `deseos/${id}` : null);
+  const ayuda = useTiempoReal(boveda && etapa === 'listo' ? `ayuda/${id}/${boveda.pid}` : null);
   const misDeseos = useMemo(() => aListaEnlaces(deseos.datos?.[boveda?.pid]), [deseos.datos, boveda?.pid]);
 
   useEffect(() => {
@@ -263,7 +317,15 @@ export default function Resultado() {
         )}
 
         {etapa === 'listo' && (
-          <Revelacion descubrir={descubrir} intercambio={intercambio} nombrePropio={yo.nombre} deseos={deseos.datos} />
+          <Revelacion
+            id={id}
+            pid={boveda.pid}
+            descubrir={descubrir}
+            intercambio={intercambio}
+            nombrePropio={yo.nombre}
+            deseos={deseos.datos}
+            ayudaEnviada={ayuda.datos}
+          />
         )}
 
         {etapa !== 'sinResultado' && <MiListaDeseos id={id} pid={boveda.pid} guardada={misDeseos} />}

@@ -41,6 +41,11 @@ const acciones = {
   registrar: ({ id, pid }) => participacion.registrarParticipante(id, pid),
   ver: ({ id, token }) => ver(id, token),
   liberar: ({ id, pid }) => intercambios.liberarRegistro(id, pid),
+  async ayudar({ id, token }) {
+    const { yo, destino } = await ver(id, token);
+    await participacion.enviarAyuda(id, yo, destino);
+    return yo;
+  },
   async abrir({ id, token }) {
     const b = await participacion.abrirEnlacePrivado(id, token);
     return b.pid;

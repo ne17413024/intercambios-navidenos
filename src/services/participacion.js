@@ -141,3 +141,18 @@ export function descubrirResultado(idIntercambio, boveda, cifrado) {
   if (!cifrado) throw new ErrorProtocolo('pendiente', 'El sorteo aún no se ha realizado.');
   return abrirResultado(boveda, contexto(idIntercambio, boveda.epoca), cifrado);
 }
+
+// ---------- Ayuda al organizador ----------
+
+/**
+ * Le dice al organizador a quién le regala este participante, para que pueda
+ * deducir por descarte el resultado de quien perdió su enlace. Solo lo hace si
+ * el participante lo pide; solo el organizador puede leerlo.
+ */
+export async function enviarAyuda(idIntercambio, pid, pidDestino) {
+  await set(ref(db, `ayuda/${idIntercambio}/${pid}`), pidDestino);
+}
+
+export async function retirarAyuda(idIntercambio, pid) {
+  await set(ref(db, `ayuda/${idIntercambio}/${pid}`), null);
+}

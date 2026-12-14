@@ -124,6 +124,18 @@
       }
     },
 
+    "ayuda": {
+      "$ex": {
+        ".read": "auth != null && root.child('intercambios').child($ex).child('owner').val() === auth.uid",
+        ".write": "auth != null && root.child('intercambios').child($ex).child('owner').val() === auth.uid && !newData.exists()",
+        "$pid": {
+          ".read": "auth != null && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists()",
+          ".write": "auth != null && root.child('intercambios').child($ex).child('estado').val() === 'sorteo' && root.child('sesiones').child($ex).child($pid).child(auth.uid).exists()",
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9]{12,32}$/) && newData.val() !== $pid && root.child('participantes').child($ex).child(newData.val()).exists()"
+        }
+      }
+    },
+
     "sorteo": {
       "$ex": {
         ".read": "auth != null",

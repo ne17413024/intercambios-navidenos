@@ -26,6 +26,7 @@ const nodosCeremonia = (id) => ({
   [`sesiones/${id}`]: null,
   [`bovedas/${id}`]: null,
   [`sorteo/${id}`]: null,
+  [`ayuda/${id}`]: null,
 });
 
 function datosIntercambio({ nombre, descripcion, fecha, presupuestoMin, presupuestoMax, ideas }) {

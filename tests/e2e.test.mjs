@@ -4,6 +4,7 @@
 // Ejecutar: npm run test:e2e
 import assert from 'node:assert/strict';
 import { Worker } from 'node:worker_threads';
+import { deducirFaltantes } from '../src/utils/recuperacion.js';
 
 const ENV = {
   VITE_USAR_EMULADORES: 'true',
@@ -190,6 +191,20 @@ await prueba('el enlace privado funciona desde otro dispositivo y da el mismo re
   await nuevo.cerrar();
 });
 
+await prueba('recuperación: si alguien pierde su enlace, el organizador deduce su resultado con la ayuda de los demás', async () => {
+  const perdido = orden[2];
+  for (let i = 0; i < orden.length; i++) {
+    if (orden[i].pid === perdido.pid) continue;
+    await dispositivoDe(i).llamar('ayudar', { id, token: tokens[orden[i].pid] });
+  }
+  assert.equal(await telefonos[0].llamar('intentarLeer', `ayuda/${id}`), 'denegado'); // solo el organizador
+  const ayuda = await org.llamar('leer', `ayuda/${id}`);
+  const r = deducirFaltantes(orden.map((p) => p.pid), ayuda);
+  assert.deepEqual(r.faltan, [perdido.pid]);
+  assert.equal(r.opciones.length, 1);
+  assert.equal(r.opciones[0][perdido.pid], resultados[perdido.pid]);
+});
+
 await prueba('lo que se guarda del sorteo son solo resultados cifrados, sin nombres ni pid en claro', async () => {
   const sorteo = await org.llamar('leer', `sorteo/${id}`);
   // Los pid solo aparecen como claves de cada resultado, nunca dentro de los cifrados.
@@ -207,6 +222,7 @@ await prueba('lo que se guarda del sorteo son solo resultados cifrados, sin nomb
 await prueba('reinicio controlado invalida los enlaces anteriores', async () => {
   const datos = await org.llamar('leer', `intercambios/${id}`);
   await org.llamar('reiniciar', { id, epoca: datos.epoca });
+  assert.equal(await org.llamar('leer', `ayuda/${id}`), null); // la ayuda se borra al reiniciar
   await assert.rejects(telefonos[0].llamar('abrir', { id, token: tokens[orden[1].pid] }), /invalido/);
 });
 
